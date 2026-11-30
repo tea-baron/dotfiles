@@ -110,6 +110,9 @@ local plugin_manifest = {
 	-- Git & diffs
 	{ repo = "tea-baron/differentiator.nvim", config = "plugins.differentiator" },
 
+	-- Markdown
+	{ repo = "tea-baron/markings.nvim", config = "plugins.markings" },
+
 	-- HTTP client
 	{ repo = "mistweaverco/kulala.nvim", config = "plugins.rest" },
 }

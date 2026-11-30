@@ -21,6 +21,10 @@
       "rev": "de0e6370e4ffa1a8da95cb4ff9b8a3057e0ac6e5",
       "src": "https://github.com/mistweaverco/kulala.nvim"
     },
+    "markings.nvim": {
+      "rev": "ed2025d0c30b89cca8c6895bbacfd75c95778831",
+      "src": "https://github.com/tea-baron/markings.nvim"
+    },
     "mini.nvim": {
       "rev": "39334e0f4dec24ef159945067e222318392a65c5",
       "src": "https://github.com/nvim-mini/mini.nvim"

@@ -369,6 +369,54 @@ function M.build(p)
 		DifferentiatorConflictBaseLine = { bg = p.bg1 },
 		DifferentiatorConflictMarker = { fg = p.bg4 },
 
+		-- =====================================================================
+		-- Markings (Markdown Renderer — tea-baron/markings.nvim)
+		-- =====================================================================
+		MarkingsH1 = { fg = p.red, bg = p.bg1, bold = true },
+		MarkingsH1Bar = { fg = p.red, bg = p.bg1, bold = true },
+		MarkingsH1Rule = { fg = p.float_border },
+		MarkingsH2 = { fg = p.orange, bg = p.bg1, bold = true },
+		MarkingsH2Bar = { fg = p.orange, bg = p.bg1, bold = true },
+		MarkingsH3 = { fg = p.yellow, bold = true },
+		MarkingsH4 = { fg = p.green, bold = true },
+		MarkingsH5 = { fg = p.blue, bold = true },
+		MarkingsH6 = { fg = p.purple, bold = true },
+		MarkingsRule = { fg = p.bg4 },
+		MarkingsCodeSurface = { bg = p.bg1 },
+		MarkingsCodeHeader = { fg = p.fg_muted, bg = p.bg2, italic = true },
+		MarkingsCodeLabel = { fg = p.grey, bg = p.bg2, italic = true },
+		MarkingsTableBorder = { fg = p.bg4 },
+		MarkingsTableHeader = { fg = p.fg_bright, bg = p.bg1, bold = true },
+		MarkingsTableHeaderBorder = { fg = p.bg4, bg = p.bg1 },
+		MarkingsTableCell = { fg = p.fg },
+		MarkingsTableBold = { fg = p.fg_bright, bold = true },
+		MarkingsTableItalic = { fg = p.fg, italic = true },
+		MarkingsTableStrike = { fg = p.grey, strikethrough = true },
+		MarkingsTableCode = { fg = p.yellow, bg = p.bg2 },
+		MarkingsTableLink = { fg = p.blue, underline = true },
+		MarkingsTableActiveBar = { fg = p.yellow, bg = p.bg1, bold = true },
+		MarkingsTableActiveBorder = { fg = p.bg4, bg = p.bg1 },
+		MarkingsTableActiveCell = { fg = p.fg_bright, bg = p.bg1 },
+		MarkingsTableActiveBold = { fg = p.fg_bright, bg = p.bg1, bold = true },
+		MarkingsTableActiveItalic = { fg = p.fg_bright, bg = p.bg1, italic = true },
+		MarkingsTableActiveStrike = { fg = p.grey, bg = p.bg1, strikethrough = true },
+		MarkingsTableActiveLink = { fg = p.blue, bg = p.bg1, underline = true },
+		MarkingsImageIcon = { fg = p.blue },
+		MarkingsImageCaption = { fg = p.purple, italic = true },
+		MarkingsQuoteBar = { fg = p.bg4 },
+		MarkingsQuoteText = { fg = p.fg_muted, italic = true },
+		MarkingsBullet = { fg = p.red },
+		MarkingsBulletAlt = { fg = p.orange },
+		MarkingsBulletDeep = { fg = p.yellow },
+		MarkingsListNumber = { fg = p.orange, bold = true },
+		MarkingsCheckboxUnchecked = { fg = p.grey },
+		MarkingsCheckboxChecked = { fg = p.green },
+		MarkingsCalloutNote = { fg = p.blue, bold = true },
+		MarkingsCalloutTip = { fg = p.green, bold = true },
+		MarkingsCalloutImportant = { fg = p.purple, bold = true },
+		MarkingsCalloutWarning = { fg = p.yellow, bold = true },
+		MarkingsCalloutCaution = { fg = p.red, bold = true },
+
 		MiniIconsAzure = { fg = p.blue },
 		MiniIconsBlue = { fg = p.const },
 		MiniIconsCyan = { fg = p.cyan },
@@ -380,7 +428,7 @@ function M.build(p)
 		MiniIconsYellow = { fg = p.yellow },
 
 		-- =====================================================================
-		-- Plugins (Snacks, Blink, Flash, WhichKey, Markview, Multicursor)
+		-- Plugins (Snacks, Blink, Flash, WhichKey, Multicursor)
 		-- =====================================================================
 		SnacksNormal = { fg = p.fg, bg = p.bg0 },
 		SnacksNormalNC = { fg = p.fg, bg = p.bg0 },
@@ -477,9 +525,6 @@ function M.build(p)
 		WhichKeySeparator = { fg = p.grey },
 		WhichKeyBorder = { fg = p.float_border, bg = p.bg1 },
 		WhichKeyNormal = { fg = p.fg, bg = p.bg1 },
-
-		MarkviewCode = { bg = p.bg1 },
-		MarkviewInlineCode = { fg = p.yellow, bg = p.bg2 },
 
 		MultiCursorCursor = { reverse = true },
 		MultiCursorVisual = { link = "Visual" },
