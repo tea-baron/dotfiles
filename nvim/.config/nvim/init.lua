@@ -1,8 +1,13 @@
 require("config.options")
 require("config.keymaps")
 require("config.autocommands")
-require("config.lazy")
 
--- mason-lspconfig enables every server Mason installs. Enable the ones
--- installed outside Mason here.
-vim.lsp.enable({ "nim_langserver" })
+vim.cmd.colorscheme("dusk")
+
+-- Vendored native Lua modules (zero external dependencies)
+require("modules.virtcolumn").setup({ char = "┊", column = 88 })
+require("modules.statusline").setup()
+require("modules.colorizer").setup()
+
+-- Native vim.pack plugins & setup
+require("config.pack")

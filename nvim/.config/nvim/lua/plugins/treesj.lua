@@ -1,31 +1,13 @@
--- Allows smart language aware splits and joins of code. Can do some crazy things
--- like changing if else to ternaries. Mostly useful for delimited formatting
--- Additional language rules can be configured, but I don't need it.
--- https://github.com/Wansmer/treesj
-return {
-	"Wansmer/treesj",
-	lazy = false,
-	keys = {
-		{
-			"gj",
-			function()
-				require("treesj").join()
-			end,
-			desc = "Activate Join",
-		},
-		{
-			"gs",
-			function()
-				require("treesj").split()
-			end,
-			desc = "Activate Split",
-		},
-	},
-	dependencies = { "nvim-treesitter/nvim-treesitter" }, -- if you install parsers with `nvim-treesitter`
-	opts = {
-		-- Its default <leader>j/m/s duplicate gj/gs and clash with multicursor's <leader>s
-		use_default_keymaps = false,
-		-- Generally this is wrong, but for working with json and stuff
-		max_join_length = 1000,
-	},
-}
+-- Treesitter-aware splitting and joining of code blocks.
+local register_keymaps = require("config.keymap_registry").register_keymaps
+local treesj = require("treesj")
+
+treesj.setup({
+	use_default_keymaps = false,
+	max_join_length = 1000,
+})
+
+register_keymaps({
+	{ "gj", treesj.join, desc = "Join block" },
+	{ "gs", treesj.split, desc = "Split block" },
+})

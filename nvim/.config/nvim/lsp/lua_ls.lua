@@ -9,7 +9,11 @@ return {
 				globals = { "vim" },
 				disable = { "inject-field", "undefined-field", "missing-fields" },
 			},
-			runtime = { version = "LuaJIT" },
+			runtime = {
+				version = "LuaJIT",
+				path = { "lua/?.lua", "lua/?/init.lua" },
+				pathStrict = true,
+			},
 			workspace = {
 				library = { vim.env.VIMRUNTIME },
 				checkThirdParty = false,

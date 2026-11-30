@@ -41,8 +41,10 @@ return {
 			},
 		},
 	},
-	on_attach = function(client, bufnr)
-		vim.api.nvim_buf_create_user_command(0, "LspPyrightSetPythonPath", set_python_path, {
+	on_attach = function(_, bufnr)
+		vim.api.nvim_buf_create_user_command(bufnr, "LspPyrightSetPythonPath", function(opts)
+			set_python_path(opts.args)
+		end, {
 			desc = "Reconfigure basedpyright with the provided python path",
 			nargs = 1,
 			complete = "file",

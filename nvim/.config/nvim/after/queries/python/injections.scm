@@ -36,9 +36,3 @@
   (#offset! @injection.content 0 5 0 -3)
   (#set! injection.language "bash")
   (#set! injection.include-children))
-
-; This is for a keyword match - but it gets too noisy.
-; ((string
-;   (string_content) @injection.content)
-;   (#set! injection.language "sql")
-;   (#match? @injection.content "^[ \t\r\n]*(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP)>"))

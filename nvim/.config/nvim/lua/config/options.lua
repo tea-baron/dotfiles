@@ -47,7 +47,12 @@ vim.opt.autoread = true
 -- Split window settings
 vim.opt.splitright = true
 vim.opt.splitbelow = true
-vim.opt.winborder = "solid"
+vim.opt.winborder = "double"
+
+-- Hide redundant `-- INSERT --` line since the statusline shows the mode
+vim.opt.showmode = false
+vim.opt.fillchars:append({ horiz = "─", vert = "│" })
+vim.opt.diffopt:append({ "algorithm:histogram", "linematch:60", "vertical" })
 
 -- Enable treesitter highlighting for files and treesitter based code folds.
 -- The `pcall` is necessary to silently fail for unsupported buffers.

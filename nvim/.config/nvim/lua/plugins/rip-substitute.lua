@@ -1,65 +1,54 @@
--- ALlows cool substitutions https://github.com/chrisgrieser/nvim-rip-substitute
--- with more modern regex syntax
-return {
-	"chrisgrieser/nvim-rip-substitute",
-	cmd = "RipSubstitute",
-	lazy = false,
-	keys = {
-		{
-			"<leader>r",
-			function()
-				require("rip-substitute").sub()
-			end,
-			mode = { "n", "x" },
-			desc = " rip substitute",
-		},
+-- Modern PCRE2 live search/replace popup.
+local register_keymaps = require("config.keymap_registry").register_keymaps
+local rip_substitute = require("rip-substitute")
+
+rip_substitute.setup({
+	popupWin = {
+		title = " rip-substitute",
+		border = vim.o.winborder,
+		matchCountHlGroup = "Keyword",
+		noMatchHlGroup = "ErrorMsg",
+		position = "bottom",
+		hideSearchReplaceLabels = false,
+		hideKeymapHints = false,
+		disableCompletions = true,
 	},
-	opts = {
-		popupWin = {
-			title = " rip-substitute",
-			border = vim.opt.winborder, -- `vim.o.winborder` on nvim 0.11, otherwise "rounded"
-			matchCountHlGroup = "Keyword",
-			noMatchHlGroup = "ErrorMsg",
-			position = "bottom", ---@type "top"|"bottom"
-			hideSearchReplaceLabels = false,
-			hideKeymapHints = false,
-			disableCompletions = true, -- disables all blink.cmp completions
-		},
-		prefill = {
-			normal = "cursorWord", ---@type "cursorWord"|false
-			visual = "selection", ---@type "selection"|false (does not work with ex-command – see README)
-			startInReplaceLineIfPrefill = false,
-			alsoPrefillReplaceLine = false,
-		},
-		keymaps = { -- normal mode (if not stated otherwise)
-			abort = "q",
-			confirmAndSubstituteInBuffer = "<CR>",
-			insertModeConfirmAndSubstituteInBuffer = "<C-CR>",
-			prevSubstitutionInHistory = "<Up>",
-			nextSubstitutionInHistory = "<Down>",
-			toggleFixedStrings = "<C-f>", -- ripgrep's `--fixed-strings`
-			toggleIgnoreCase = "<C-c>", -- ripgrep's `--ignore-case`
-			openAtRegex101 = "R",
-			showHelp = "?",
-		},
-		incrementalPreview = {
-			matchHlGroup = "IncSearch",
-			rangeBackdropBrightness = 50,
-		},
-		regexOptions = {
-			startWithFixedStrings = false,
-			startWithIgnoreCase = true,
-			pcre2 = true, -- enables lookarounds and backreferences, but slightly slower
-			autoBraceSimpleCaptureGroups = true, -- disable if using named capture groups (see README for details)
-		},
-		editingBehavior = {
-			-- Typing `()` in the `search` line, automatically adds `$n` to the `replace` line.
-			autoCaptureGroups = false,
-		},
-		notification = {
-			onSuccess = true,
-			icon = "",
-		},
-		debug = false, -- extra notifications for debugging
+	prefill = {
+		normal = "cursorWord",
+		visual = "selection",
+		startInReplaceLineIfPrefill = false,
+		alsoPrefillReplaceLine = false,
 	},
-}
+	keymaps = {
+		abort = "q",
+		confirmAndSubstituteInBuffer = "<CR>",
+		insertModeConfirmAndSubstituteInBuffer = "<C-CR>",
+		prevSubstitutionInHistory = "<Up>",
+		nextSubstitutionInHistory = "<Down>",
+		toggleFixedStrings = "<C-f>",
+		toggleIgnoreCase = "<C-c>",
+		openAtRegex101 = "R",
+		showHelp = "?",
+	},
+	incrementalPreview = {
+		matchHlGroup = "IncSearch",
+		rangeBackdropBrightness = 50,
+	},
+	regexOptions = {
+		startWithFixedStrings = false,
+		startWithIgnoreCase = true,
+		pcre2 = true,
+		autoBraceSimpleCaptureGroups = true,
+	},
+	editingBehavior = {
+		autoCaptureGroups = false,
+	},
+	notification = {
+		onSuccess = true,
+		icon = "",
+	},
+})
+
+register_keymaps({
+	{ "<leader>r", rip_substitute.sub, mode = { "n", "x" }, desc = "Rip substitute" },
+})

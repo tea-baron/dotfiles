@@ -1,18 +1,15 @@
-return {
-	"folke/which-key.nvim",
-	event = "VeryLazy",
-	init = function()
-		vim.o.timeout = true
-		vim.o.timeoutlen = 500
-	end,
-	config = function()
-		local whichkey = require("which-key")
-		whichkey.setup({ preset = "helix" })
-		whichkey.add({
-			{ "<leader>g", group = "git operations" },
-			{ "<leader>f", group = "pickers" },
-			{ "<leader>w", group = "manage workspace sessions" },
-			{ "gr", group = "code actions" },
-		})
-	end,
-}
+vim.o.timeout = true
+vim.o.timeoutlen = 500
+
+local which_key = require("which-key")
+which_key.setup({ preset = "helix" })
+which_key.add({
+	{ "<leader>c", group = "code" },
+	{ "<leader>f", group = "find" },
+	{ "<leader>g", group = "git" },
+	{ "<leader>h", group = "http" },
+	{ "<leader>m", group = "multicursor" },
+	{ "<leader>q", group = "quickfix & undo" },
+	{ "<leader>s", group = "splits" },
+	{ "<leader>x", group = "diagnostics" },
+})
