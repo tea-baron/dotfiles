@@ -13,14 +13,41 @@ end
 local config = wezterm.config_builder()
 config.max_fps = 120
 
--- Set colorscheme and font
-local selectedScheme = "Sonokai (Gogh)"
-config.color_scheme = selectedScheme
+-- Warm matte charcoal canvas with `dusk` pastel ANSI colors.
+-- Like Sonokai, ANSI slot 4 ("blue") maps to warm pastel peach so CLI apps
+-- render prompts, links, and code highlights warmly instead of washing out in blue.
 config.font = wezterm.font { family = "Maple Mono NF", weight = "Medium"}
 config.font_size = 14
 config.audible_bell = 'Disabled'
 config.colors = {
-    split = '#99bbff'
+    foreground = '#dad9d0',
+    background = '#2b2c30',
+    cursor_bg = '#dad9d0',
+    cursor_fg = '#2b2c30',
+    cursor_border = '#dad9d0',
+    selection_fg = '#e8e6dc',
+    selection_bg = '#3e4047',
+    split = '#858999',
+    ansi = {
+        '#202126', -- black
+        '#e27d87', -- red (pastel coral, lifted for #2b2c30)
+        '#9cd1a0', -- green (pastel mint-sage)
+        '#efd089', -- yellow (warm pastel sand)
+        '#f2aa7e', -- blue slot -> warm pastel peach (Sonokai-style)
+        '#be98e0', -- magenta (pastel lavender)
+        '#93c7c2', -- cyan (pastel seafoam)
+        '#dad9d0', -- white
+    },
+    brights = {
+        '#8e939f', -- bright black
+        '#ed919a', -- bright red
+        '#aee0b2', -- bright green
+        '#f5dc9f', -- bright yellow
+        '#f7bc97', -- bright blue slot -> soft peach
+        '#d0b1eb', -- bright magenta (lilac)
+        '#a7d6d1', -- bright cyan (aqua)
+        '#eae8de', -- bright white
+    },
 }
 
 -- Get rid of the tab bar and put the status bar in the bottom.

@@ -1,0 +1,8 @@
+# Project template: Nim
+# Copy into a repo with: mise-init nim
+
+[tools]
+nim = "2.4"
+
+[env]
+_.path = ["{{env.HOME}}/.nimble/bin"]

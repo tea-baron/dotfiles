@@ -1,0 +1,62 @@
+# Global tool versions managed by mise (https://mise.jdx.dev).
+# Stowed to ~/.config/mise/config.toml.
+# Per-project `mise.toml` files override anything listed here automatically.
+#
+# Security workflow:
+#   mise install            # install tools listed below
+#   mise lock               # generate checksum-verified mise.lock (commit it)
+#   mise install --locked   # reproducible verified installs on new machines
+
+[settings]
+# Use uvx for pipx: backend tools (fast isolated Python tool installs).
+pipx.uvx = true
+# Maintain mise.lock with resolved versions and SHA256 checksums.
+lockfile = true
+# Require explicit `mise trust` for untrusted project configs / .env files,
+# block unregistered shorthand plugins, and verify release provenance.
+paranoid = ["config", "env_files", "plugins", "provenance"]
+
+[tools]
+# Core CLI & editor utilities (migrated from Brewfile.common)
+neovim = "latest"
+ripgrep = "latest"
+fd = "latest"
+fzf = "latest"
+bat = "latest"
+lsd = "latest"
+starship = "latest"
+tree-sitter = "latest"
+cmake = "latest"
+cloc = "latest"
+difftastic = "latest"
+bottom = "latest"
+"aqua:fujiapple852/trippy" = "latest"
+
+# Default runtimes (override per-project with local `mise.toml`)
+python = "3.15"
+node = "lts"
+uv = "latest"
+nim = "latest" # includes nimble
+
+# Formatters
+stylua = "latest"
+ruff = "latest"
+"npm:prettier" = "latest"
+
+# Language servers (replaces mason.nvim + mason-lspconfig.nvim)
+lua-language-server = "latest"
+"pipx:basedpyright" = "latest"
+"npm:typescript" = "latest"
+"npm:typescript-language-server" = "latest"
+"npm:vscode-langservers-extracted" = "latest" # html, css, json
+# svelte@4.2.20 is the official May 2025 Svelte 4 backport (lacks Svelte 5's OIDC provenance).
+"npm:svelte-language-server" = { version = "latest", trust_policy_excludes = ["svelte@4.2.20"] }
+"npm:dockerfile-language-server-nodejs" = "latest"
+"npm:vim-language-server" = "latest"
+"npm:yaml-language-server" = "latest"
+"npm:bash-language-server" = "latest"
+
+# System / external toolchains:
+# - clangd (/usr/bin/clangd) & sourcekit-lsp (/usr/bin/sourcekit-lsp): Xcode CLT
+# - nimlangserver: `nimble install nimlangserver` (uses mise-managed nim/nimble)
+# - kotlin-lsp: JetBrains release or `brew install --cask JetBrains/utils/kotlin-lsp`

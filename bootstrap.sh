@@ -2,8 +2,8 @@
 set -euo pipefail
 
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
-PACKAGES=(zsh bin brew wezterm starship nvim lsd htop)
-LINUX_BREW="/home/linuxbrew/.linuxbrew/bin/brew"
+PACKAGES=(zsh mise nvim wezterm starship lsd)
+OS="$(uname -s)"
 
 log() {
     printf '\n==> %s\n' "$1"
@@ -13,17 +13,22 @@ have() {
     command -v "$1" >/dev/null 2>&1
 }
 
-# Ubuntu: apt packages that Homebrew and the default shell need, then Homebrew itself.
+install_stow_script() {
+    log "Installing stow.sh to $HOME/.local/bin/stow"
+    mkdir -p "$HOME/.local/bin"
+    ln -sfn "$DOTFILES_DIR/stow.sh" "$HOME/.local/bin/stow"
+}
+
+link_dotfiles() {
+    log "Stowing dotfiles packages: ${PACKAGES[*]}"
+    "$DOTFILES_DIR/stow.sh" "${PACKAGES[@]}"
+}
+
 install_linux_prerequisites() {
     log "Installing apt prerequisites"
     sudo apt-get update
-    sudo apt-get install -y build-essential procps curl file git gnupg unzip zsh
-
-    if [[ ! -x "$LINUX_BREW" ]]; then
-        log "Installing Homebrew"
-        NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    fi
-    eval "$("$LINUX_BREW" shellenv)"
+    sudo apt-get install -y \
+        build-essential curl file fontconfig git gnupg unzip zsh
 
     if [[ "$SHELL" != */zsh ]]; then
         log "Setting zsh as the default shell"
@@ -31,56 +36,114 @@ install_linux_prerequisites() {
     fi
 }
 
-# The Homebrew cask is macOS only. See https://wezterm.org/install/linux.html
+install_antidote() {
+    local antidote_dir="$HOME/.antidote"
+    if [[ -d "$antidote_dir" ]]; then
+        log "antidote already installed at $antidote_dir"
+        return 0
+    fi
+
+    log "Cloning antidote into $antidote_dir"
+    git clone --depth=1 https://github.com/mattmc3/antidote.git "$antidote_dir"
+}
+
+install_mise_and_tools() {
+    export PATH="$HOME/.local/bin:$PATH"
+
+    if ! have mise; then
+        log "Installing mise into $HOME/.local/bin"
+        curl -fsSL https://mise.run | sh
+    fi
+
+    log "Trusting and installing global mise tools"
+    mise trust "$HOME/.config/mise/config.toml"
+    if [[ -f "$HOME/.config/mise/mise.lock" ]]; then
+        mise install --locked
+    else
+        mise install
+    fi
+}
+
+install_maple_font() {
+    local font_dir
+    if [[ "$OS" == "Darwin" ]]; then
+        font_dir="$HOME/Library/Fonts"
+    else
+        font_dir="$HOME/.local/share/fonts"
+    fi
+
+    if compgen -G "$font_dir/MapleMono-NF*" >/dev/null 2>&1; then
+        log "Maple Mono NF already installed in $font_dir"
+        return 0
+    fi
+
+    log "Downloading Maple Mono NF into $font_dir"
+    local temp_dir
+    temp_dir="$(mktemp -d)"
+    trap 'rm -rf "$temp_dir"' RETURN
+
+    curl -fsSL \
+        "https://github.com/subframe7536/maple-font/releases/latest/download/MapleMono-NF.zip" \
+        -o "$temp_dir/MapleMono-NF.zip"
+    mkdir -p "$font_dir"
+    unzip -qo "$temp_dir/MapleMono-NF.zip" -d "$font_dir"
+
+    if [[ "$OS" == "Linux" ]] && have fc-cache; then
+        fc-cache -f "$font_dir"
+    fi
+}
+
+install_macos_wezterm() {
+    if [[ -d "/Applications/WezTerm.app" ]]; then
+        log "WezTerm already installed in /Applications"
+        return 0
+    fi
+
+    log "Downloading WezTerm nightly into /Applications"
+    local temp_dir
+    temp_dir="$(mktemp -d)"
+    trap 'rm -rf "$temp_dir"' RETURN
+
+    curl -fsSL \
+        "https://github.com/wezterm/wezterm/releases/download/nightly/WezTerm-macos-nightly.zip" \
+        -o "$temp_dir/WezTerm.zip"
+    unzip -qo "$temp_dir/WezTerm.zip" -d "$temp_dir"
+    mv "$temp_dir"/WezTerm-macos-*/WezTerm.app /Applications/WezTerm.app
+}
+
 install_linux_wezterm() {
+    if have wezterm; then
+        log "WezTerm already installed"
+        return 0
+    fi
+
     log "Installing WezTerm nightly from the WezTerm apt repository"
-    curl -fsSL https://apt.fury.io/wez/gpg.key | sudo gpg --yes --dearmor -o /usr/share/keyrings/wezterm-fury.gpg
-    echo 'deb [signed-by=/usr/share/keyrings/wezterm-fury.gpg] https://apt.fury.io/wez/ * *' | sudo tee /etc/apt/sources.list.d/wezterm.list >/dev/null
+    curl -fsSL https://apt.fury.io/wez/gpg.key \
+        | sudo gpg --yes --dearmor -o /usr/share/keyrings/wezterm-fury.gpg
+    echo 'deb [signed-by=/usr/share/keyrings/wezterm-fury.gpg] https://apt.fury.io/wez/ * *' \
+        | sudo tee /etc/apt/sources.list.d/wezterm.list >/dev/null
     sudo chmod 644 /usr/share/keyrings/wezterm-fury.gpg
     sudo apt-get update
     sudo apt-get install -y wezterm-nightly
 }
 
-if [[ "$(uname -s)" == "Linux" ]]; then
+if [[ "$OS" == "Linux" ]]; then
     install_linux_prerequisites
-
-    if [[ -n "${XDG_CURRENT_DESKTOP:-}" ]]; then
-        install_linux_wezterm
-    else
-        log "No desktop session found, skipping WezTerm"
-    fi
 fi
 
-if ! have brew; then
-    echo "Homebrew is not installed. Install it first, then rerun bootstrap.sh."
-    exit 1
+install_stow_script
+link_dotfiles
+install_antidote
+install_mise_and_tools
+install_maple_font
+
+if [[ "$OS" == "Darwin" ]]; then
+    install_macos_wezterm
+elif [[ "$OS" == "Linux" && -n "${XDG_CURRENT_DESKTOP:-}" ]]; then
+    install_linux_wezterm
+else
+    log "No desktop session found, skipping WezTerm"
 fi
-
-if ! have git || ! have stow; then
-    log "Installing git and stow"
-    brew install git stow
-fi
-
-cd "$DOTFILES_DIR"
-
-for pkg in "${PACKAGES[@]}"; do
-    if [[ -d "$pkg" ]]; then
-        log "Stowing $pkg"
-        # bin: link each script into a real ~/.local/bin, so tools that install
-        # there (uv, pipx) do not write into this repo. --restow also unfolds a
-        # ~/.local/bin link left by an older bootstrap.
-        if [[ "$pkg" == "bin" ]]; then
-            stow --restow --no-folding "$pkg"
-        else
-            stow "$pkg"
-        fi
-    fi
-done
-
-export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
-
-log "Installing Brew profile common"
-setup-brew common
 
 log "Bootstrap complete"
 echo "Open a new shell or run: exec zsh"

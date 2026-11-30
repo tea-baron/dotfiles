@@ -112,11 +112,6 @@ local plugin_manifest = {
 
 	-- Git (temporary until custom difftastic module replaces it)
 	{ repo = "akinsho/git-conflict.nvim", config = "plugins.git" },
-
-	-- LSP (mason + mason-lspconfig stay temporarily until mise migration)
-	{ repo = "neovim/nvim-lspconfig" },
-	{ repo = "mason-org/mason.nvim" },
-	{ repo = "mason-org/mason-lspconfig.nvim", config = "plugins.lsp" },
 }
 
 -- =============================================================================

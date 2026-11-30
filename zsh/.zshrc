@@ -1,59 +1,69 @@
-# Homebrew on Linux does not add itself to PATH
-if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
-    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+# User scripts and mise live in ~/.local/bin
+export PATH="$HOME/.local/bin:$PATH"
+
+# Activate mise early so CLI tools (fzf, starship, neovim, etc.) are on PATH
+if command -v mise >/dev/null 2>&1; then
+    eval "$(mise activate zsh)"
 fi
-BREW_PREFIX=$(brew --prefix)
+
 # --------------------------------------------------------------------------------
 # Plugins
 # --------------------------------------------------------------------------------
-# source antidote
-source $BREW_PREFIX/share/antidote/antidote.zsh
-# Actual plugins are found in .zsh_plugins.txt, this will initialize them.
-antidote load
+if [[ -f "$HOME/.antidote/antidote.zsh" ]]; then
+    source "$HOME/.antidote/antidote.zsh"
+    # Actual plugins are found in .zsh_plugins.txt, this will initialize them.
+    antidote load
+fi
 
 # --------------------------------------------------------------------------------
 # Plugin Settings
 # --------------------------------------------------------------------------------
 # Set up fzf key bindings and fuzzy completion.
-# See https://thevaluable.dev/practical-guide-fzf-example/ for fzf guide
-source <(fzf --zsh)
+if command -v fzf >/dev/null 2>&1; then
+    source <(fzf --zsh)
+fi
 
-# Initialize starship promprt usage.
-eval "$(starship init zsh)"
+# Initialize starship prompt usage.
+if command -v starship >/dev/null 2>&1; then
+    eval "$(starship init zsh)"
+fi
+
 # --------------------------------------------------------------------------------
 # Aliases
 # --------------------------------------------------------------------------------
-alias ls="lsd --date relative"
+alias ls="lsd"
 alias la="ls -a"
 alias ll="ls -la"
 alias lt="ls --tree"
 alias lta="ls -a --tree"
+alias lsa="lsd --long --header"
 alias cat="bat"
 alias catp="bat --plain"
-alias lsa="lsd --long --header"
 alias xcode="open -a Xcode"
 alias godot="/Applications/Godot.app/Contents/MacOS/Godot"
 alias v="nvim"
 alias vv="nvim ."
 alias venv='source .venv/bin/activate'
+alias btm="btm -b"
+alias htop="btm -b"
 
 # --------------------------------------------------------------------------------
 # Exports
 # --------------------------------------------------------------------------------
-# Get rid of annoying folder highlighting and set executable highlighting to purple
-export LS_COLORS="ow=0:tw=0:ex=35:di=38;2;255;179;102"
+# Match lifted terminal pastel palette (yellow dirs, lavender executables, seafoam symlinks)
+export LS_COLORS="ow=0:tw=0:di=38;2;239;208;137:ex=38;2;190;152;224:ln=38;2;147;199;194"
 export EDITOR="nvim"
-export WEZTERM_CONFIG_FILE="~/.config/wezterm/wezterm.lua"
-export JAVA_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
+export WEZTERM_CONFIG_FILE="$HOME/.config/wezterm/wezterm.lua"
 
-# Add the .local/bin to path so we can add user scripts with Stow
-export PATH="$HOME/.local/bin:$PATH"
+if [[ -d "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home" ]]; then
+    export JAVA_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
+fi
 
-# Tree preview view for the fzf command. We ignore a bunch of useless things
+# Tree preview for fzf (ignores noisy build/cache folders)
 export FZF_LSD_IGNORES="--ignore-glob '.venv'\
  --ignore-glob '__pycache__'\
- --ignore-glob '.pyc'\
- --ignore-glob '.cpython'\
+ --ignore-glob '*.pyc'\
+ --ignore-glob '*.cpython*'\
  --ignore-glob '.vscode'\
  --ignore-glob '.pytest_cache'"
 export FZF_LSD_PREVIEW="lsd --color always --icon always --tree $FZF_LSD_IGNORES"
@@ -80,8 +90,6 @@ export FZF_CTRL_R_OPTS="
 export FZF_DEFAULT_COMMAND=$FZF_LIST_DIRECTORIES
 
 # Default arguments for FZF.
-# We have to escape certain commands if they use quote characters for options as
-# is the case for a lot of our FZF options
 export FZF_DEFAULT_OPTS="
  --style full
  --pointer '○'
@@ -100,34 +108,60 @@ export FZF_DEFAULT_OPTS="
     fi'
  --bind 'ctrl-p:toggle-preview'
  --bind 'ctrl-y:execute-silent(echo -n {2..} | pbcopy)'
- --color bg:#1c2025,fg:#e3e2d9,hl:#61a670
- --color pointer:#654C78,bg+:#654C78,info:#7CAAD9
- --color gutter:#1c2025
+ --color bg:#1c2025,fg:#e3e2d9,hl:#e5c07b
+ --color bg+:#2c323a,fg+:#ececd5,hl+:#e5c07b
+ --color pointer:#AF86D1,marker:#8ab895,info:#7CAAD9
+ --color border:#70708f,gutter:#1c2025
  --color header:italic"
-
 
 # --------------------------------------------------------------------------------
 # Functions
 # --------------------------------------------------------------------------------
 # Our fzf wrapper that allows cd and opening files in editor
-function ff(){
+function ff() {
     local selection=$(fzf -i)
     [[ -z "$selection" ]] && return 0
 
-	# If this is a directory then just CD if this is a file then open it in our
-	# default editor.
-	if [[ -d "$selection" ]]; then
-		cd "$selection"
-	else
-		"$EDITOR" "$selection"
-	fi
+    if [[ -d "$selection" ]]; then
+        cd "$selection"
+    else
+        "$EDITOR" "$selection"
+    fi
+}
+
+# Copy a starter mise.toml template into the current project directory
+function mise-init() {
+    local templates_dir="$HOME/.config/mise/templates"
+    if [[ $# -eq 0 || "$1" == "-l" || "$1" == "--list" ]]; then
+        echo "Usage: mise-init <template>"
+        echo "Available templates:"
+        for template_file in "$templates_dir"/*.toml(N); do
+            echo "  $(basename "$template_file" .toml)"
+        done
+        return 0
+    fi
+
+    local template_path="$templates_dir/$1.toml"
+    if [[ ! -f "$template_path" ]]; then
+        echo "Error: template '$1' not found in $templates_dir" >&2
+        return 1
+    fi
+
+    if [[ -e "./mise.toml" ]]; then
+        echo "Error: ./mise.toml already exists in $(pwd)" >&2
+        return 1
+    fi
+
+    cp "$template_path" "./mise.toml"
+    echo "Created ./mise.toml from '$1' template."
+    echo "Review versions, then run: mise trust && mise install"
 }
 
 help() {
     print -P "%B%F{cyan}######################## Shell Help ########################%F%B"
     print -P "%B%F{blue}Files%f%b"
     print "  ff              FZF picker for cd/open"
-    print "  ls              lsd --date relative"
+    print "  ls              lsd (relative dates)"
     print "  la ll lt lsa    lsd variants (all)(long)(tree)(all-long)"
     print "  zmv             regex file moves (-n dryrun) (-i interactive)"
     print ""
@@ -138,39 +172,38 @@ help() {
     print "  <C-xu>      undo command-line edit"
     print ""
     print -P "%B%F{green}FZF%f%b"
-    print "  <ALT-c> directories"  
-    print "  <C-t> files" 
+    print "  <ALT-c> directories"
+    print "  <C-t> files"
     print "  <C-p> toggle preview"
     print "  <C-y> copy"
     print ""
     print -P "%B%F{green}Other%f%b"
+    print "  mise-init       copy a project mise.toml template (--list to view)"
     print "  venv            activate python .venv"
     print ""
 }
 
 # --------------------------------------------------------------------------------
-# Miscillaneous Setup 
+# Miscellaneous Tool Paths
 # --------------------------------------------------------------------------------
-# Bun setup 
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
+# Bun
+if [[ -d "$HOME/.bun" ]]; then
+    export BUN_INSTALL="$HOME/.bun"
+    export PATH="$BUN_INSTALL/bin:$PATH"
+    [[ -s "$HOME/.bun/_bun" ]] && source "$HOME/.bun/_bun"
+fi
 
-# Nim
+# Nimble binaries (e.g. nimlangserver)
 export PATH="$HOME/.nimble/bin:$PATH"
 
-# NVM
-export NVM_DIR="$HOME/.nvm"
-[ -s "$BREW_PREFIX/opt/nvm/nvm.sh" ] && . "$BREW_PREFIX/opt/nvm/nvm.sh"
-[ -s "$BREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm" ] && . "$BREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm"
-
-# For developing android applications we can source android paths for the current shell
-export ANDROID_HOME=$HOME/Library/Android/sdk
-export PATH=$PATH:$ANDROID_HOME/emulator
-export PATH=$PATH:$ANDROID_HOME/platform-tools
+# Android SDK (if installed)
+if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+    export PATH="$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
+fi
 
 # --------------------------------------------------------------------------------
-# ZSH Setup 
+# ZSH Setup
 # --------------------------------------------------------------------------------
 autoload -U edit-command-line
 zle -N edit-command-line
@@ -181,10 +214,11 @@ bindkey '^x^e' edit-command-line
 # This allows regex file moves
 autoload zmv
 
-# Run functions on directory change. 
+# Run functions on directory change.
 chpwd() {
-    # Matches our ls alias since you cant run an alias as a function.
-    command lsd --date relative
+    if command -v lsd >/dev/null 2>&1; then
+        command lsd
+    fi
 }
 
 # Allows local overrides for zshrc.

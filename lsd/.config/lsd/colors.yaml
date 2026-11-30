@@ -1,38 +1,42 @@
-user: 240
-group: 240
+# Lifted pastel xterm-256 equivalents tuned for the matte #2b2c30 terminal bg:
+#   242 = #6c6c6c (dim)        246 = #949494 (grey)      253 = #dadada (fg)
+#   114 = #87d787 (pastel grn) 222 = #ffd787 (pastel yl) 210 = #ff8787 (coral)
+#   110 = #87afd7 (sky blue)   116 = #87d7d7 (seafoam)   183 = #d7afff (lilac)
+user: 246
+group: 246
 permission:
-  read: dark_green
-  write: dark_yellow
-  exec: dark_red
-  exec-sticky: 5
-  no-access: 245
-  octal: 6
-  acl: dark_cyan
-  context: cyan
+  read: 114
+  write: 222
+  exec: 210
+  exec-sticky: 183
+  no-access: 242
+  octal: 116
+  acl: 116
+  context: 110
 date:
-  hour-old: 39
-  day-old: 44
-  older: 36
+  hour-old: 110
+  day-old: 116
+  older: 246
 size:
-  none: 240
-  small: 248
-  medium: 111
-  large: 172
+  none: 242
+  small: 253
+  medium: 110
+  large: 222
 inode:
-  valid: 13
-  invalid: 245
+  valid: 183
+  invalid: 242
 links:
-  valid: 13
-  invalid: 245
-tree-edge: 245
+  valid: 183
+  invalid: 242
+tree-edge: 242
 git-status:
-  default: 245
-  unmodified: 245
-  ignored: 245
-  new-in-index: dark_green
-  new-in-workdir: dark_green
-  typechange: dark_yellow
-  deleted: dark_red
-  renamed: dark_green
-  modified: dark_yellow
-  conflicted: dark_red
+  default: 246
+  unmodified: 246
+  ignored: 242
+  new-in-index: 114
+  new-in-workdir: 114
+  typechange: 222
+  deleted: 210
+  renamed: 114
+  modified: 222
+  conflicted: 210

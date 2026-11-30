@@ -1,0 +1,12 @@
+# Project template: Node / TypeScript
+# Copy into a repo with: mise-init node
+
+[tools]
+node = "22"
+# pnpm = "latest"
+# bun = "latest"
+
+[env]
+# Expose project-local CLI tools (prettier, tsc, vitest, etc.) on PATH
+_.path = ["./node_modules/.bin"]
+# _.file = ".env"

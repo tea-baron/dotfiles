@@ -1,0 +1,11 @@
+# Project template: JVM / Kotlin / Mobile (scoped JAVA_HOME)
+# Copy into a repo with: mise-init mobile
+
+[tools]
+java = "zulu-17"
+# gradle = "latest"
+# ruby = "3.3"
+
+[env]
+# mise automatically exports JAVA_HOME for the selected java version above.
+# _.file = ".env"

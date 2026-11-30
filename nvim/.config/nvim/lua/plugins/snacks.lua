@@ -42,6 +42,13 @@ snacks.setup({
 	picker = {
 		enabled = true,
 		layout = { preset = "default" },
+		sources = {
+			explorer = {
+				hidden = true,
+				ignored = false,
+				exclude = { ".git" },
+			},
+		},
 		layouts = {
 			default = {
 				layout = {

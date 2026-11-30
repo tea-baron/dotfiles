@@ -394,6 +394,8 @@ function M.build(p)
 		SnacksPickerFile = { fg = p.fg },
 		SnacksPickerDir = { fg = p.grey },
 		SnacksPickerDirectory = { fg = p.fg_muted },
+		SnacksPickerPathHidden = { fg = p.fg },
+		SnacksPickerPathIgnored = { fg = p.grey_dim },
 		SnacksPickerTree = { fg = p.bg4 },
 		SnacksPickerMatch = { fg = p.yellow, bold = true },
 		SnacksPickerPrompt = { fg = p.yellow },
