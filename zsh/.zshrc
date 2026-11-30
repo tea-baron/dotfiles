@@ -50,8 +50,34 @@ alias htop="btm -b"
 # --------------------------------------------------------------------------------
 # Exports
 # --------------------------------------------------------------------------------
-# Match lifted terminal pastel palette (yellow dirs, lavender executables, seafoam symlinks)
-export LS_COLORS="ow=0:tw=0:di=38;2;239;208;137:ex=38;2;190;152;224:ln=38;2;147;199;194"
+# Pastel per-extension colors for `lsd` matching Neovim's `mini.icons` palette
+_build_ls_colors() {
+    local yellow="38;2;239;208;137"
+    local purple="38;2;190;152;224"
+    local blue="38;2;124;170;217"
+    local green="38;2;156;209;160"
+    local cyan="38;2;147;199;194"
+    local peach="38;2;242;170;126"
+    local coral="38;2;226;125;135"
+    local grey="38;2;142;147;159"
+
+    local entries=(
+        "ow=0" "tw=0"
+        "di=$yellow" "ex=$purple" "ln=$cyan"
+        "*.py=$blue" "*.pyi=$blue"
+        "*.lua=$purple"
+        "*.ts=$blue" "*.tsx=$blue" "*.js=$yellow" "*.jsx=$yellow" "*.svelte=$peach"
+        "*.c=$blue" "*.h=$blue" "*.swift=$peach" "*.kt=$purple" "*.kts=$purple" "*.nim=$yellow"
+        "*.toml=$cyan" "*.yaml=$cyan" "*.yml=$cyan" "*.json=$cyan" "*.jsonc=$cyan"
+        "*.md=$green" "*.txt=$green"
+        "*.sh=$green" "*.zsh=$green" "*.bash=$green"
+        "*.env=$coral" "*.p8=$coral" "*.pem=$coral" "*.key=$coral"
+        "*.sqlite=$grey" "*.sqlite-wal=$grey" "*.sqlite-shm=$grey" "*.db=$grey" "*.lock=$grey"
+    )
+    print -r -- "${(j.:.)entries}"
+}
+export LS_COLORS="$(_build_ls_colors)"
+unset -f _build_ls_colors
 export EDITOR="nvim"
 export WEZTERM_CONFIG_FILE="$HOME/.config/wezterm/wezterm.lua"
 
@@ -130,7 +156,7 @@ function ff() {
 }
 
 # Copy a starter mise.toml template into the current project directory
-function mise-init() {
+function misei() {
     local templates_dir="$HOME/.config/mise/templates"
     if [[ $# -eq 0 || "$1" == "-l" || "$1" == "--list" ]]; then
         echo "Usage: mise-init <template>"
@@ -178,7 +204,7 @@ help() {
     print "  <C-y> copy"
     print ""
     print -P "%B%F{green}Other%f%b"
-    print "  mise-init       copy a project mise.toml template (--list to view)"
+    print "  misei           copy a project mise.toml template (--list to view)"
     print "  venv            activate python .venv"
     print ""
 }

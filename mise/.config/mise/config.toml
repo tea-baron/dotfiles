@@ -10,6 +10,8 @@
 [settings]
 # Use uvx for pipx: backend tools (fast isolated Python tool installs).
 pipx.uvx = true
+# Auto-activate .venv when entering any directory containing a uv.lock file.
+python.uv_venv_auto = "source"
 # Maintain mise.lock with resolved versions and SHA256 checksums.
 lockfile = true
 # Require explicit `mise trust` for untrusted project configs / .env files,
