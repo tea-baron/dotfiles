@@ -11,8 +11,19 @@ require("conform").setup({
 		markdown = { "prettier" },
 		toml = { "prettier" },
 		json = { "prettier" },
+		sql = { "databased_sql" },
+		mysql = { "databased_sql" },
+		pgsql = { "databased_sql" },
+		plsql = { "databased_sql" },
 	},
 	formatters = {
+		databased_sql = {
+			format = function(_, _, lines, callback)
+				local db_config = require("databased.config")
+				local db_sql = require("databased.sql")
+				callback(nil, db_sql.format_lines(lines, db_config.options.format_line_length))
+			end,
+		},
 		prettier = {
 			prepend_args = {
 				"--single-quote",

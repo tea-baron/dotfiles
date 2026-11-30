@@ -184,6 +184,24 @@ local function open_picker(picker_name)
 	end
 end
 
+local function open_file_explorer()
+	local db_explorers = snacks.picker.get({ source = "databased_explorer" })
+	local closed_db_explorer = false
+	for _, db_explorer in ipairs(db_explorers or {}) do
+		if not db_explorer.closed then
+			db_explorer:close()
+			closed_db_explorer = true
+		end
+	end
+	if closed_db_explorer then
+		vim.schedule(function()
+			snacks.picker.explorer()
+		end)
+	else
+		snacks.picker.explorer()
+	end
+end
+
 local function search_todo_comments()
 	snacks.picker.grep({
 		title = "TODOs",
@@ -210,7 +228,7 @@ register_keymaps({
 	{ "<leader>ft", search_todo_comments, desc = "Show todo comments" },
 	{ "<leader>fx", open_picker("diagnostics_buffer"), desc = "Show buffer diagnostics" },
 	{ "<leader>fX", open_picker("diagnostics"), desc = "Show all diagnostics" },
-	{ "<leader>fe", open_picker("explorer"), desc = "Show file explorer" },
+	{ "<leader>fe", open_file_explorer, desc = "Show file explorer" },
 	{ "<leader>fj", open_picker("jumps"), desc = "Jump list" },
 
 	-- Git pickers

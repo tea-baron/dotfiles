@@ -113,6 +113,9 @@ local plugin_manifest = {
 	-- Markdown
 	{ repo = "tea-baron/markings.nvim", config = "plugins.markings" },
 
+	-- Database client
+	{ repo = "tea-baron/databased.nvim", config = "plugins.databased" },
+
 	-- HTTP client
 	{ repo = "mistweaverco/kulala.nvim", config = "plugins.rest" },
 }

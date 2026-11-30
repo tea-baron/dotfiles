@@ -9,6 +9,10 @@
       "rev": "016802de402556da54c36bd7359b441266b01cdd",
       "src": "https://github.com/stevearc/conform.nvim"
     },
+    "databased.nvim": {
+      "rev": "729bac89d66ea289fb6bb83ac4ee40c1b4572b30",
+      "src": "https://github.com/tea-baron/databased.nvim"
+    },
     "differentiator.nvim": {
       "rev": "125690b6187c9b26150cd410d7c19ef530b5df59",
       "src": "https://github.com/tea-baron/differentiator.nvim"

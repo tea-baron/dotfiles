@@ -5,6 +5,7 @@ local which_key = require("which-key")
 which_key.setup({ preset = "helix" })
 which_key.add({
 	{ "<leader>c", group = "code" },
+	{ "<leader>d", group = "database" },
 	{ "<leader>f", group = "find" },
 	{ "<leader>g", group = "git" },
 	{ "<leader>h", group = "http" },

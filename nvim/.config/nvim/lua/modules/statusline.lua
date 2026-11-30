@@ -158,8 +158,42 @@ local function build_filetype_segment()
 	return filetype
 end
 
+local function build_db_segment()
+	local db = package.loaded["databased"]
+	if not db or not db.get_status then
+		return ""
+	end
+	local status = db.get_status()
+	if not status then
+		return ""
+	end
+
+	local parts = {
+		wrap_highlight("StatusLineDbIcon", status.icon) .. " " .. wrap_highlight("StatusLineDbName", status.name),
+	}
+	if status.size_label then
+		table.insert(parts, wrap_highlight("StatusLineDbMeta", status.size_label))
+	end
+	if status.table_count then
+		table.insert(
+			parts,
+			wrap_highlight("StatusLineDbMeta", string.format("%d %s", status.table_count, status.table_count == 1 and "tbl" or "tbls"))
+		)
+	end
+	if status.running then
+		local spinner = status.spinner_frame or "⠋"
+		local running_text = status.running_elapsed and (spinner .. " " .. status.running_elapsed) or (spinner .. " running")
+		table.insert(parts, wrap_highlight("StatusLineDbRunning", running_text))
+	elseif status.last_summary then
+		local summary_group = status.last_ok and "StatusLineDbOk" or "StatusLineDbError"
+		table.insert(parts, wrap_highlight(summary_group, status.last_summary))
+	end
+
+	return wrap_highlight("StatusLine", "  ") .. table.concat(parts, wrap_highlight("StatusLineDbMeta", " · ")) .. " "
+end
+
 function M.render()
-	local left = build_mode_segment() .. build_searchcount_segment()
+	local left = build_mode_segment() .. build_searchcount_segment() .. build_db_segment()
 	local spacer = wrap_highlight("StatusLine", "%=")
 	local right_status = build_diff_segment() .. build_diagnostics_segment()
 

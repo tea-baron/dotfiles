@@ -14,8 +14,6 @@ Each top-level folder mirrors its target location under `$HOME`:
 - `starship` — Starship prompt config
 - `lsd` — `lsd` colors and layout
 
-Note: `vscode/` is kept for reference and is not linked by `bootstrap.sh`.
-
 ## Requirements
 
 ### macOS

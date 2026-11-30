@@ -28,6 +28,8 @@ cloc = "latest"
 difftastic = "latest"
 imagemagick = "latest"
 bottom = "latest"
+jq = "latest"
+sqlite = "latest"
 
 # Default runtimes (override per-project with local `mise.toml`)
 python = "3.15"

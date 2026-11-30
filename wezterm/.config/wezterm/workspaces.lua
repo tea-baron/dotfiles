@@ -25,7 +25,7 @@ function exports.choose_workspace()
     local projects = {
         { id = wezterm.home_dir, label = "Home" },
         { id = wezterm.config_dir, label = "Wezterm Config"},
-        { id = wezterm.home_dir .. "/.config/vim/", label = "Vim Config"},
+        { id = wezterm.home_dir .. "/.config/nvim/", label = "Neovim Config"},
     }
     -- Add our different one off projects as workspaces by searching recursively
     local projects_base = wezterm.home_dir .. "/" .. ProjectsRoot
