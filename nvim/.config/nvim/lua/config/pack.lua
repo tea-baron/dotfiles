@@ -107,11 +107,11 @@ local plugin_manifest = {
 	{ repo = "folke/flash.nvim", config = "plugins.flash" },
 	{ repo = "jake-stewart/multicursor.nvim", config = "plugins.multicursor" },
 
+	-- Git & diffs
+	{ repo = "tea-baron/differentiator.nvim", config = "plugins.differentiator" },
+
 	-- HTTP client
 	{ repo = "mistweaverco/kulala.nvim", config = "plugins.rest" },
-
-	-- Git (temporary until custom difftastic module replaces it)
-	{ repo = "akinsho/git-conflict.nvim", config = "plugins.git" },
 }
 
 -- =============================================================================

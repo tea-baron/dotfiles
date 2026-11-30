@@ -1,5 +1,4 @@
--- Consolidated mini.nvim modules (replaces 4 mini.* repos + nvim-web-devicons).
-local register_keymaps = require("config.keymap_registry").register_keymaps
+-- Consolidated mini.nvim modules (icons, surround, align, move).
 
 -- Icons (styled by dusk's MiniIcons* pastel groups; mocks nvim-web-devicons)
 local mini_icons = require("mini.icons")
@@ -48,16 +47,4 @@ require("mini.move").setup({
 	options = {
 		reindent_linewise = true,
 	},
-})
-
--- Git diff signs & overlay (temporary until custom difftastic module)
-local mini_diff = require("mini.diff")
-mini_diff.setup()
-
-local function toggle_hunk_overlay()
-	mini_diff.toggle_overlay()
-end
-
-register_keymaps({
-	{ "<leader>gh", toggle_hunk_overlay, desc = "Toggle hunk view" },
 })

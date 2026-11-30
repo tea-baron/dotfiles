@@ -9,13 +9,13 @@
       "rev": "016802de402556da54c36bd7359b441266b01cdd",
       "src": "https://github.com/stevearc/conform.nvim"
     },
+    "differentiator.nvim": {
+      "rev": "125690b6187c9b26150cd410d7c19ef530b5df59",
+      "src": "https://github.com/tea-baron/differentiator.nvim"
+    },
     "flash.nvim": {
       "rev": "5f0f270fdc7c5b0c21d903ee85b9cb06f2ac636a",
       "src": "https://github.com/folke/flash.nvim"
-    },
-    "git-conflict.nvim": {
-      "rev": "a1badcd070d176172940eb55d9d59029dad1c5a6",
-      "src": "https://github.com/akinsho/git-conflict.nvim"
     },
     "kulala.nvim": {
       "rev": "de0e6370e4ffa1a8da95cb4ff9b8a3057e0ac6e5",

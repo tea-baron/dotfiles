@@ -67,7 +67,7 @@ local function build_searchcount_segment()
 end
 
 local function build_diff_segment()
-	local summary = vim.b.custom_diff_summary or vim.b.minidiff_summary
+	local summary = vim.b.differentiator_summary
 	if not summary then
 		return ""
 	end
@@ -212,14 +212,6 @@ function M.setup()
 
 	vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach", "DiagnosticChanged" }, {
 		group = augroup,
-		callback = function()
-			vim.cmd.redrawstatus()
-		end,
-	})
-
-	vim.api.nvim_create_autocmd("User", {
-		group = augroup,
-		pattern = "MiniDiffUpdated",
 		callback = function()
 			vim.cmd.redrawstatus()
 		end,

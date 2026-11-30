@@ -8,18 +8,13 @@
 #   mise install --locked   # reproducible verified installs on new machines
 
 [settings]
-# Use uvx for pipx: backend tools (fast isolated Python tool installs).
 pipx.uvx = true
-# Auto-activate .venv when entering any directory containing a uv.lock file.
 python.uv_venv_auto = "source"
-# Maintain mise.lock with resolved versions and SHA256 checksums.
 lockfile = true
-# Require explicit `mise trust` for untrusted project configs / .env files,
-# block unregistered shorthand plugins, and verify release provenance.
 paranoid = ["config", "env_files", "plugins", "provenance"]
 
 [tools]
-# Core CLI & editor utilities (migrated from Brewfile.common)
+# Core CLI & editor utilities
 neovim = "latest"
 ripgrep = "latest"
 fd = "latest"
@@ -31,8 +26,8 @@ tree-sitter = "latest"
 cmake = "latest"
 cloc = "latest"
 difftastic = "latest"
+imagemagick = "latest"
 bottom = "latest"
-"aqua:fujiapple852/trippy" = "latest"
 
 # Default runtimes (override per-project with local `mise.toml`)
 python = "3.15"

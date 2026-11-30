@@ -45,12 +45,19 @@ M.dark = {
 	diag_info = "#74ade9",
 
 	-- Diff & Git
-	diff_add = "#263529",
-	diff_delete = "#3d262a",
-	diff_change = "#243447",
+	diff_surface = "#232830",
+	diff_staged = "#1e252e",
+	diff_resolved = "#1d2627",
+	diff_add = "#254231",
+	diff_add_token = "#254231",
+	diff_delete = "#47242c",
+	diff_delete_fg = "#b8a8ad",
+	diff_delete_token_bg = "#47242c",
+	diff_delete_token_fg = "#f2cfd5",
+	diff_change = "#212e3d",
 	diff_text = "#324c69",
 	git_add = "#61a670",
-	git_change = "#7CAAD9",
+	git_change = "#e5c07b",
 	git_delete = "#e06c75",
 
 	-- Search & Match

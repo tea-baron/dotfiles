@@ -326,7 +326,7 @@ function M.build(p)
 		LspSignatureActiveParameter = { fg = p.yellow, bold = true, underline = true },
 
 		-- =====================================================================
-		-- Diff & Git (Native, mini.diff, git-conflict)
+		-- Diff & Git (Native + differentiator.nvim)
 		-- =====================================================================
 		DiffAdd = { bg = p.diff_add },
 		DiffDelete = { bg = p.diff_delete },
@@ -337,13 +337,37 @@ function M.build(p)
 		Changed = { fg = p.git_change },
 		Removed = { fg = p.git_delete },
 
-		MiniDiffSignAdd = { fg = p.git_add },
-		MiniDiffSignChange = { fg = p.git_change },
-		MiniDiffSignDelete = { fg = p.git_delete },
-		MiniDiffOverAdd = { link = "DiffAdd" },
-		MiniDiffOverDelete = { link = "DiffDelete" },
-		MiniDiffOverChange = { link = "DiffChange" },
-		MiniDiffOverContext = { bg = p.bg1 },
+		DifferentiatorSignAdd = { fg = p.git_add },
+		DifferentiatorSignChange = { fg = p.git_change },
+		DifferentiatorSignDelete = { fg = p.git_delete },
+		DifferentiatorSignStaged = { fg = p.blue },
+		DifferentiatorSignResolved = { fg = p.cyan },
+		DifferentiatorBorder = { fg = p.bg4 },
+		DifferentiatorHeader = { fg = p.fg_muted, bg = p.diff_surface, bold = true },
+		DifferentiatorHeaderHint = { fg = p.grey, bg = p.diff_surface },
+		DifferentiatorSurface = { bg = p.diff_surface },
+		DifferentiatorDeleteSurface = { fg = p.diff_delete_fg, bg = p.diff_surface },
+		DifferentiatorStagedLine = { bg = p.diff_staged },
+		DifferentiatorStagedHeader = { fg = p.blue, bg = p.diff_staged, bold = true },
+		DifferentiatorStagedHeaderHint = { fg = p.grey, bg = p.diff_staged },
+		DifferentiatorResolvedLine = { bg = p.diff_resolved },
+		DifferentiatorResolvedHeader = { fg = p.cyan, bg = p.diff_resolved, bold = true },
+		DifferentiatorResolvedHeaderHint = { fg = p.grey, bg = p.diff_resolved },
+		DifferentiatorAddLine = { bg = p.diff_add },
+		DifferentiatorAddToken = { bg = p.diff_add_token, bold = true },
+		DifferentiatorDeleteLine = { fg = p.diff_delete_token_fg, bg = p.diff_delete },
+		DifferentiatorDeleteToken = { fg = p.diff_delete_token_fg, bg = p.diff_delete_token_bg, bold = true },
+
+		DifferentiatorConflictOursHeader = { fg = p.bg0, bg = p.blue, bold = true },
+		DifferentiatorConflictTheirsHeader = { fg = p.bg0, bg = p.string, bold = true },
+		DifferentiatorConflictBaseHeader = { fg = p.bg0, bg = p.grey, bold = true },
+		DifferentiatorConflictHint = { fg = p.fg_muted, bg = p.bg2 },
+		DifferentiatorConflictOursLine = { bg = p.diff_change },
+		DifferentiatorConflictOursToken = { bg = p.diff_text, bold = true },
+		DifferentiatorConflictTheirsLine = { bg = p.diff_add },
+		DifferentiatorConflictTheirsToken = { bg = p.diff_add_token, bold = true },
+		DifferentiatorConflictBaseLine = { bg = p.bg1 },
+		DifferentiatorConflictMarker = { fg = p.bg4 },
 
 		MiniIconsAzure = { fg = p.blue },
 		MiniIconsBlue = { fg = p.const },

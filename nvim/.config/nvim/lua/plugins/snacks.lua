@@ -1,5 +1,46 @@
 local snacks = require("snacks")
 
+local MAX_RECURSIVE_EXPAND_DIRS = 200
+
+local function expand_directory_recursively(picker)
+	local tree = require("snacks.explorer.tree")
+	local actions = require("snacks.explorer.actions")
+	local target_dir = picker:dir()
+	if not target_dir then
+		return
+	end
+
+	local root_node = tree:find(target_dir)
+	if not root_node or not root_node.dir then
+		return
+	end
+
+	local matches_filter = tree:filter(picker.opts)
+	local expanded_count = 0
+	local queue = { root_node }
+
+	while #queue > 0 and expanded_count < MAX_RECURSIVE_EXPAND_DIRS do
+		local current = table.remove(queue, 1)
+		current.open = true
+		tree:expand(current)
+		expanded_count = expanded_count + 1
+
+		for _, child in pairs(current.children) do
+			if child.dir and matches_filter(child) then
+				table.insert(queue, child)
+			end
+		end
+	end
+
+	if #queue > 0 then
+		vim.notify(
+			string.format("Stopped expanding after %d directories", MAX_RECURSIVE_EXPAND_DIRS),
+			vim.log.levels.WARN
+		)
+	end
+	actions.update(picker, { target = target_dir, refresh = true })
+end
+
 snacks.setup({
 	bigfile = {
 		enabled = true,
@@ -47,6 +88,16 @@ snacks.setup({
 				hidden = true,
 				ignored = false,
 				exclude = { ".git" },
+				actions = {
+					explorer_expand_recursive = expand_directory_recursively,
+				},
+				win = {
+					list = {
+						keys = {
+							["E"] = "explorer_expand_recursive",
+						},
+					},
+				},
 			},
 		},
 		layouts = {
