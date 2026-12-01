@@ -18,7 +18,7 @@
       "src": "https://github.com/tea-baron/differentiator.nvim"
     },
     "dusk.nvim": {
-      "rev": "074e010a9966a307d1cc05a6a7077aa9f7dd1640",
+      "rev": "6f0550dd4a1199266f4e57bbdbecd24a54800748",
       "src": "https://github.com/tea-baron/dusk.nvim"
     },
     "flash.nvim": {
