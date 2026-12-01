@@ -109,3 +109,30 @@ vim.api.nvim_create_autocmd("FileType", {
 		end
 	end,
 })
+
+-- Guard normal file windows against losing gutter/number options after snacks preview or explorer
+vim.api.nvim_create_autocmd({ "BufWinEnter", "WinEnter" }, {
+	group = augroup("restore_file_window_options", { clear = true }),
+	callback = function(event)
+		local win = vim.api.nvim_get_current_win()
+		local buf = event.buf or vim.api.nvim_win_get_buf(win)
+		if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_win_get_buf(win) ~= buf then
+			return
+		end
+		if vim.bo[buf].buftype ~= "" or vim.b[buf].bigfile then
+			return
+		end
+		if vim.api.nvim_win_get_config(win).relative ~= "" then
+			return
+		end
+		if vim.w[win].snacks_win or vim.w[win].snacks_layout or vim.w[win].snacks_picker_preview then
+			return
+		end
+		vim.api.nvim_set_option_value("number", true, { win = win, scope = "local" })
+		vim.api.nvim_set_option_value("relativenumber", true, { win = win, scope = "local" })
+		vim.api.nvim_set_option_value("signcolumn", "yes", { win = win, scope = "local" })
+		if vim.wo[win].statuscolumn == "" and vim.go.statuscolumn ~= "" then
+			vim.api.nvim_set_option_value("statuscolumn", nil, { win = win, scope = "local" })
+		end
+	end,
+})

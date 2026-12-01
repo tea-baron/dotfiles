@@ -17,7 +17,7 @@ require("blink.cmp").setup({
 	signature = {
 		enabled = true,
 		window = {
-			border = "double",
+			border = "single",
 			show_documentation = true,
 		},
 	},
@@ -26,7 +26,7 @@ require("blink.cmp").setup({
 	},
 	completion = {
 		menu = {
-			border = "double",
+			border = "single",
 			draw = {
 				components = {
 					kind_icon = {

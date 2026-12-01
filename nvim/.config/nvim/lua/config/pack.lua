@@ -88,6 +88,9 @@ end
 -- =============================================================================
 
 local plugin_manifest = {
+	-- Colorscheme (loaded first so all subsequent UI plugins inherit highlights)
+	{ repo = "tea-baron/dusk.nvim", config = "plugins.dusk" },
+
 	-- Core UI & utilities
 	{ repo = "nvim-mini/mini.nvim", config = "plugins.mini" },
 	{ repo = "folke/snacks.nvim", config = "plugins.snacks" },

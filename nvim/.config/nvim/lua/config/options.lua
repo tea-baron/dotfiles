@@ -49,6 +49,7 @@ vim.opt.updatetime = 250
 
 vim.opt.termguicolors = true
 vim.opt.background = "dark"
+vim.opt.guicursor = "n-v-c-sm:block-Cursor,i-ci-ve:ver25-Cursor,r-cr-o:hor20-Cursor"
 vim.opt.signcolumn = "yes"
 vim.opt.showmode = false -- Mode is rendered by modules.statusline
 vim.opt.scrolloff = 6
@@ -56,7 +57,7 @@ vim.opt.sidescrolloff = 8
 
 vim.opt.splitright = true
 vim.opt.splitbelow = true
-vim.opt.winborder = "double"
+vim.opt.winborder = "single"
 vim.opt.fillchars:append({ horiz = "─", vert = "│" })
 vim.opt.diffopt:append({ "algorithm:histogram", "linematch:60", "vertical" })
 

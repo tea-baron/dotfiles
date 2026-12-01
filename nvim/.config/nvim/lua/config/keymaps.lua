@@ -29,7 +29,7 @@ local function hide_virtual_diagnostics()
 end
 
 local function open_diagnostic_float()
-	vim.diagnostic.open_float({ border = "double", focusable = true })
+	vim.diagnostic.open_float({ border = "single", focusable = true })
 end
 
 local function find_prev_buffer_jump(jumplist, current_pos, current_buf)
@@ -93,6 +93,7 @@ register_keymaps({
 	{ "U", "<C-R>", desc = "Redo last change" },
 	{ "$", "$h", mode = { "n", "v" } },
 	{ "d", '"_d', mode = { "n", "v" }, desc = "Delete without yanking" },
+	{ "p", "P", mode = "x", desc = "Paste without yanking selection" },
 	{ "<Tab>", jump_next_buffer_in_jumplist, desc = "Next buffer in jumplist" },
 	{ "<S-Tab>", jump_previous_buffer_in_jumplist, desc = "Previous buffer in jumplist" },
 

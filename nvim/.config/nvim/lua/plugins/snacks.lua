@@ -109,12 +109,12 @@ snacks.setup({
 					border = "none",
 					{
 						box = "vertical",
-						border = "double",
+						border = "single",
 						title = "{title} {live} {flags}",
 						{ win = "input", height = 1, border = "bottom" },
 						{ win = "list", border = "none" },
 					},
-					{ win = "preview", title = "{preview}", border = "double", width = 0.60 },
+					{ win = "preview", title = "{preview}", border = "single", width = 0.60 },
 				},
 			},
 			left = {
@@ -129,7 +129,7 @@ snacks.setup({
 					{
 						win = "input",
 						height = 1,
-						border = "double",
+						border = { "", "─", "", "", "", "─", "", "" },
 						title = "{title} {live} {flags}",
 						title_pos = "center",
 					},
@@ -173,6 +173,7 @@ snacks.setup({
 				relativenumber = false,
 				signcolumn = "no",
 				statuscolumn = "",
+				winhighlight = "Normal:SnacksTerminalNormal,NormalNC:SnacksTerminalNormal,FloatBorder:SnacksTerminalBorder",
 			},
 			keys = {
 				-- Disable snacks' 200ms expr timer so global `<Esc><Esc>` in `config/keymaps.lua` handles it cleanly
@@ -182,11 +183,11 @@ snacks.setup({
 	},
 	styles = {
 		notification = {
-			border = "double",
+			border = "single",
 			wo = { wrap = true },
 		},
 		notification_history = {
-			border = "double",
+			border = "single",
 		},
 	},
 })
@@ -238,7 +239,7 @@ local function toggle_floating_terminal()
 	toggle_terminal_slot("float", {
 		position = "float",
 		backdrop = false,
-		border = "double",
+		border = "single",
 		width = 0.82,
 		height = 0.78,
 	})
