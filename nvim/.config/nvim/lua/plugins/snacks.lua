@@ -164,6 +164,22 @@ snacks.setup({
 		timeout = 3000,
 	},
 	scroll = { enabled = true },
+	terminal = {
+		win = {
+			style = "terminal",
+			backdrop = false,
+			wo = {
+				number = false,
+				relativenumber = false,
+				signcolumn = "no",
+				statuscolumn = "",
+			},
+			keys = {
+				-- Disable snacks' 200ms expr timer so global `<Esc><Esc>` in `config/keymaps.lua` handles it cleanly
+				term_normal = false,
+			},
+		},
+	},
 	styles = {
 		notification = {
 			border = "double",
@@ -201,6 +217,156 @@ local function open_file_explorer()
 	end
 end
 
+local extra_terminal_count = 10
+
+local function toggle_terminal_slot(slot, win_opts)
+	snacks.terminal.toggle(nil, {
+		env = { SNACKS_TERM_SLOT = slot },
+		win = win_opts,
+	})
+end
+
+local function toggle_horizontal_terminal()
+	toggle_terminal_slot("bottom", { position = "bottom", height = 0.35 })
+end
+
+local function toggle_vertical_terminal()
+	toggle_terminal_slot("right", { position = "right", width = 0.42 })
+end
+
+local function toggle_floating_terminal()
+	toggle_terminal_slot("float", {
+		position = "float",
+		backdrop = false,
+		border = "double",
+		width = 0.82,
+		height = 0.78,
+	})
+end
+
+local function open_new_terminal()
+	extra_terminal_count = extra_terminal_count + 1
+	snacks.terminal.open(nil, {
+		count = extra_terminal_count,
+		env = { SNACKS_TERM_SLOT = "split-" .. tostring(extra_terminal_count - 10) },
+		win = { position = "bottom", height = 0.35 },
+	})
+end
+
+local function toggle_current_or_bottom_terminal()
+	local cur_buf = vim.api.nvim_get_current_buf()
+	for _, term in ipairs(snacks.terminal.list()) do
+		if term.buf == cur_buf then
+			vim.cmd("stopinsert")
+			vim.schedule(function()
+				if term:win_valid() then
+					term:hide()
+				end
+			end)
+			return
+		end
+	end
+	toggle_horizontal_terminal()
+end
+
+local function preview_terminal_buffer(ctx)
+	ctx.preview:reset()
+	local term = ctx.item and ctx.item.term
+	if not term or not term:buf_valid() then
+		ctx.preview:notify("Terminal closed", "warn")
+		return
+	end
+	ctx.preview:set_title(ctx.item.title)
+	local lines = vim.api.nvim_buf_get_lines(term.buf, 0, -1, false)
+	local last = #lines
+	while last > 1 and lines[last] == "" do
+		last = last - 1
+	end
+	local first = math.max(1, last - 80)
+	local tail = {}
+	for i = first, last do
+		tail[#tail + 1] = lines[i]
+	end
+	ctx.preview:set_lines(tail)
+end
+
+local function build_terminal_picker_items()
+	local items = {}
+	for idx, term in ipairs(snacks.terminal.list()) do
+		if term:buf_valid() then
+			local meta = vim.b[term.buf].snacks_terminal or {}
+			local slot = (meta.env and meta.env.SNACKS_TERM_SLOT) or ("term-" .. tostring(meta.id or idx))
+			local term_title = vim.b[term.buf].term_title or ""
+			local cwd = vim.fn.fnamemodify(meta.cwd or vim.fn.getcwd(), ":~")
+			local visible = term:win_valid()
+			local label = term_title ~= "" and (slot .. " · " .. term_title) or slot
+			items[#items + 1] = {
+				idx = idx,
+				text = label .. " " .. cwd,
+				slot = slot,
+				title = label,
+				cwd = cwd,
+				visible = visible,
+				term = term,
+			}
+		end
+	end
+	return items
+end
+
+local function format_terminal_item(item)
+	local state_hl = item.visible and "DiagnosticOk" or "Comment"
+	local state_icon = item.visible and "● " or "○ "
+	return {
+		{ state_icon, state_hl },
+		{ item.slot, "Title" },
+		{ "  " .. item.title:gsub("^" .. vim.pesc(item.slot) .. "%s*·?%s*", ""), "Normal" },
+		{ "  " .. item.cwd, "Comment" },
+	}
+end
+
+local function open_terminals_picker()
+	local initial = build_terminal_picker_items()
+	if #initial == 0 then
+		vim.notify("No active terminals (use <leader>th, <leader>tv, or <leader>tf)", vim.log.levels.INFO)
+		return
+	end
+	snacks.picker({
+		title = "Terminals",
+		finder = build_terminal_picker_items,
+		format = format_terminal_item,
+		preview = preview_terminal_buffer,
+		confirm = function(picker, item)
+			picker:close()
+			if item and item.term and item.term:buf_valid() then
+				item.term:show()
+				item.term:focus()
+			end
+		end,
+		actions = {
+			kill_terminal = function(picker, item)
+				if item and item.term then
+					item.term:close()
+					picker:find()
+				end
+			end,
+		},
+		win = {
+			input = {
+				keys = {
+					["<C-x>"] = { "kill_terminal", mode = { "i", "n" }, desc = "Kill terminal" },
+				},
+			},
+			list = {
+				keys = {
+					["d"] = { "kill_terminal", desc = "Kill terminal" },
+					["<C-x>"] = { "kill_terminal", desc = "Kill terminal" },
+				},
+			},
+		},
+	})
+end
+
 local function search_todo_comments()
 	snacks.picker.grep({
 		title = "TODOs",
@@ -224,11 +390,20 @@ register_keymaps({
 	{ "<leader>fb", open_picker("buffers"), desc = "Show buffers" },
 	{ "<leader>fs", open_picker("grep"), desc = "Search string in workspace" },
 	{ "<leader>fn", open_picker("notifications"), desc = "Notification history" },
-	{ "<leader>ft", search_todo_comments, desc = "Show todo comments" },
+	{ "<leader>ft", open_terminals_picker, desc = "Show terminals" },
+	{ "<leader>fT", search_todo_comments, desc = "Show todo comments" },
 	{ "<leader>fx", open_picker("diagnostics_buffer"), desc = "Show buffer diagnostics" },
 	{ "<leader>fX", open_picker("diagnostics"), desc = "Show all diagnostics" },
 	{ "<leader>fe", open_file_explorer, desc = "Show file explorer" },
 	{ "<leader>fj", open_picker("jumps"), desc = "Jump list" },
+
+	-- Terminals (`<leader>t*` + `<C-/>`)
+	{ "<leader>th", toggle_horizontal_terminal, desc = "Toggle horizontal terminal" },
+	{ "<leader>tv", toggle_vertical_terminal, desc = "Toggle vertical terminal" },
+	{ "<leader>tf", toggle_floating_terminal, desc = "Toggle floating terminal" },
+	{ "<leader>tn", open_new_terminal, desc = "New terminal split" },
+	{ "<C-/>", toggle_current_or_bottom_terminal, mode = { "n", "t" }, desc = "Toggle terminal" },
+	{ "<C-_>", toggle_current_or_bottom_terminal, mode = { "n", "t" }, desc = "Toggle terminal" },
 
 	-- Git pickers
 	{ "<leader>gs", open_picker("git_status"), desc = "Git status (changed files)" },

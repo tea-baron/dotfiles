@@ -11,5 +11,6 @@ which_key.add({
 	{ "<leader>m", group = "multicursor" },
 	{ "<leader>q", group = "quickfix & undo" },
 	{ "<leader>s", group = "splits" },
+	{ "<leader>t", group = "terminal" },
 	{ "<leader>x", group = "diagnostics" },
 })

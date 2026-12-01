@@ -89,6 +89,7 @@ end
 register_keymaps({
 	-- General navigation & editing
 	{ "<Esc>", "<cmd>nohlsearch<CR>", desc = "Clear search highlights" },
+	{ "<Esc><Esc>", "<C-\\><C-n>", mode = "t", desc = "Exit terminal mode" },
 	{ "U", "<C-R>", desc = "Redo last change" },
 	{ "$", "$h", mode = { "n", "v" } },
 	{ "d", '"_d', mode = { "n", "v" }, desc = "Delete without yanking" },
