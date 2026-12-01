@@ -1,5 +1,6 @@
 local wezterm = require "wezterm"
 local workspaces = require "workspaces"
+local themes = require "themes"
 local exports = {}
 
 local PaneDirection = {
@@ -147,6 +148,12 @@ function exports.apply(config)
             key = "t",
             mods = "LEADER",
             action = wezterm.action.ShowTabNavigator,
+        },
+        -- Toggle between dusk-distilled (dark) and dusk-dawn (light)
+        {
+            key = "T",
+            mods = "LEADER|SHIFT",
+            action = themes.toggle_action(),
         },
         -- Kill current tabe process
         {

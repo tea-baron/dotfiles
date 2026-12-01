@@ -1,0 +1,405 @@
+# Distilled ANSI 0-15 theme for `eza` — auto-adapts between WezTerm `dusk-distilled` (dark)
+# and `dusk-dawn` (light), inspired by Snacks Explorer's clean colored-icon + neutral-text style.
+#
+# Valid `eza` ANSI color names (`nu_ansi_term::Color`):
+#   Black, Red, Green, Yellow, Blue, Purple, Cyan, White, Default,
+#   DarkGray (slot 8), LightRed (9), LightGreen (10), LightYellow (11),
+#   LightBlue (12), LightPurple (13), LightCyan (14), LightGray (7/15)
+#
+# ANSI slot mapping in WezTerm & dusk.nvim:
+#   Red (1)          -> crimson / deep garnet      (secrets, exec perm, git deleted)
+#   Green (2)        -> forest-mint / deep emerald (executables, shell icons, git new)
+#   Yellow (3)       -> honey-amber / burnt amber  (write perm, git modified, code/doc icons)
+#   Purple (5)       -> lavender / royal purple    (lua, config, media icons)
+#   Cyan (6)         -> pastel teal / deep teal    (symlinks, ts/go/c/sql/docker icons)
+#   White (7)        -> light slate / dark slate   (sizes, read perms, headers)
+#   DarkGray (8)     -> muted grey / slate         (user, group, dates, tree edges, locks)
+#   LightYellow (11) -> Snacks steel-blue          (directory icons; `ls()` resets dirname to Default)
+
+colourful: true
+
+filekinds:
+  normal: { foreground: Default }
+  directory: { foreground: LightYellow, is_bold: false }
+  symlink: { foreground: Cyan }
+  pipe: { foreground: DarkGray }
+  block_device: { foreground: Yellow }
+  char_device: { foreground: Yellow }
+  socket: { foreground: Purple }
+  special: { foreground: Red }
+  executable: { foreground: Green, is_bold: false }
+  mount_point: { foreground: Cyan }
+
+perms:
+  user_read: { foreground: White, is_bold: false }
+  user_write: { foreground: Yellow, is_bold: false }
+  user_execute_file: { foreground: Red, is_bold: false, is_underline: false }
+  user_execute_other: { foreground: Red, is_bold: false }
+  group_read: { foreground: White }
+  group_write: { foreground: Yellow }
+  group_execute: { foreground: Red }
+  other_read: { foreground: White }
+  other_write: { foreground: Yellow }
+  other_execute: { foreground: Red }
+  special_user_file: { foreground: Red }
+  special_other: { foreground: Red }
+  attribute: { foreground: DarkGray }
+
+size:
+  major: { foreground: White, is_bold: false }
+  minor: { foreground: White, is_bold: false }
+  number_byte: { foreground: White, is_bold: false }
+  number_kilo: { foreground: White, is_bold: false }
+  number_mega: { foreground: Yellow, is_bold: false }
+  number_giga: { foreground: Red, is_bold: false }
+  number_huge: { foreground: Red, is_bold: false }
+  unit_byte: { foreground: DarkGray, is_bold: false }
+  unit_kilo: { foreground: DarkGray, is_bold: false }
+  unit_mega: { foreground: Yellow, is_bold: false }
+  unit_giga: { foreground: Red, is_bold: false }
+  unit_huge: { foreground: Red, is_bold: false }
+
+users:
+  user_you: { foreground: DarkGray, is_bold: false }
+  user_root: { foreground: Red, is_bold: false }
+  user_other: { foreground: DarkGray, is_bold: false }
+  group_yours: { foreground: DarkGray, is_bold: false }
+  group_other: { foreground: DarkGray, is_bold: false }
+  group_root: { foreground: Red, is_bold: false }
+
+links:
+  normal: { foreground: Cyan, is_bold: false }
+  multi_link_file: { foreground: Yellow, is_bold: false }
+
+git:
+  new: { foreground: Green }
+  modified: { foreground: Yellow }
+  deleted: { foreground: Red }
+  renamed: { foreground: Cyan }
+  typechange: { foreground: Purple }
+  ignored: { foreground: DarkGray, is_dimmed: false }
+  conflicted: { foreground: Red }
+
+git_repo:
+  branch_main: { foreground: White }
+  branch_other: { foreground: Green }
+  git_clean: { foreground: DarkGray }
+  git_dirty: { foreground: Yellow }
+
+security_context:
+  colon: { foreground: DarkGray }
+  user: { foreground: DarkGray }
+  role: { foreground: DarkGray }
+  typ: { foreground: DarkGray }
+  range: { foreground: DarkGray }
+
+file_type:
+  image: { foreground: Default }
+  video: { foreground: Default }
+  music: { foreground: Default }
+  lossless: { foreground: Default }
+  crypto: { foreground: Red }
+  document: { foreground: Default }
+  compressed: { foreground: Default }
+  temp: { foreground: DarkGray }
+  immediate: { foreground: Default, is_bold: false, is_underline: false }
+  compiled: { foreground: DarkGray }
+  build: { foreground: Default, is_underline: false }
+  source: { foreground: Default }
+
+punctuation: { foreground: DarkGray, is_bold: false }
+date: { foreground: DarkGray }
+inode: { foreground: DarkGray }
+blocks: { foreground: DarkGray }
+header: { foreground: White, is_underline: true }
+octal: { foreground: DarkGray }
+flags: { foreground: DarkGray }
+symlink_path: { foreground: Cyan }
+control_char: { foreground: Red }
+broken_symlink: { foreground: Red }
+broken_path_overlay: { foreground: Red }
+
+# Snacks Explorer style: colored Nerd Font icons + clean neutral `Default` filenames
+# (secrets stay red; lockfiles & local db artifacts stay muted grey)
+extensions:
+  # Languages
+  lua:
+    filename: { foreground: Default }
+    icon: { style: { foreground: LightYellow } }
+  py:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  pyi:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  ts:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  tsx:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  js:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  jsx:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  mjs:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  cjs:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  svelte:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Red } }
+  rs:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  go:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  nim:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  swift:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Red } }
+  kt:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  kts:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  c:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  h:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  cpp:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  hpp:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  java:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Red } }
+  zig:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  rb:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Red } }
+  sql:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  graphql:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+
+  # Shell & scripts (green icon + neutral filename like Snacks Explorer)
+  sh:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  bash:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  zsh:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  fish:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+
+  # Web & markup
+  html:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  css:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  scss:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  md:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  mdx:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  txt:
+    filename: { foreground: Default }
+    icon: { style: { foreground: DarkGray } }
+
+  # Config & data
+  json:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  jsonc:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  yaml:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  yml:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  toml:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  ini:
+    filename: { foreground: Default }
+    icon: { style: { foreground: DarkGray } }
+  conf:
+    filename: { foreground: Default }
+    icon: { style: { foreground: DarkGray } }
+  cfg:
+    filename: { foreground: Default }
+    icon: { style: { foreground: DarkGray } }
+  xml:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  csv:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+
+  # Media & archives
+  png:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  jpg:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  jpeg:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  webp:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  svg:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  pdf:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Red } }
+  zip:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  tar:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  gz:
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+
+  # Secrets & credentials (highlighted crimson)
+  env:
+    filename: { foreground: Red }
+    icon: { style: { foreground: Red } }
+  pem:
+    filename: { foreground: Red }
+    icon: { style: { foreground: Red } }
+  key:
+    filename: { foreground: Red }
+    icon: { style: { foreground: Red } }
+  p8:
+    filename: { foreground: Red }
+    icon: { style: { foreground: Red } }
+
+  # Lockfiles & local database artifacts (recessive muted grey)
+  lock:
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  sqlite:
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  sqlite-wal:
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  sqlite-shm:
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  db:
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  log:
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+
+filenames:
+  # Special directories (Snacks Explorer / mini.icons accents + neutral Default names)
+  ".git":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  "lua":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  "lsp":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  "tests":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  "docs":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+
+  "README.md":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  "LICENSE":
+    filename: { foreground: Default }
+    icon: { style: { foreground: DarkGray } }
+  "Makefile":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  "justfile":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  "Dockerfile":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Cyan } }
+  ".gitignore":
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  ".gitattributes":
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  ".zshrc":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  ".zshenv":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  ".env":
+    filename: { foreground: Red }
+    icon: { style: { foreground: Red } }
+  ".env.local":
+    filename: { foreground: Red }
+    icon: { style: { foreground: Red } }
+  "package-lock.json":
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  "Pipfile.lock":
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  "Cargo.toml":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  "pyproject.toml":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Yellow } }
+  "package.json":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Green } }
+  "mise.toml":
+    filename: { foreground: Default }
+    icon: { style: { foreground: Purple } }
+  "mise.lock":
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }
+  "nvim-pack-lock.json":
+    filename: { foreground: DarkGray }
+    icon: { style: { foreground: DarkGray } }

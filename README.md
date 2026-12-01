@@ -12,7 +12,7 @@ Each top-level folder mirrors its target location under `$HOME`:
 - `mise` — global CLI tools, runtimes, formatters, LSP servers, and lockfiles
 - `wezterm` — WezTerm terminal config
 - `starship` — Starship prompt config
-- `lsd` — `lsd` colors and layout
+- `eza` — `eza` ANSI theme (Snacks Explorer style)
 
 ## Requirements
 

@@ -14,11 +14,11 @@
       "src": "https://github.com/tea-baron/databased.nvim"
     },
     "differentiator.nvim": {
-      "rev": "125690b6187c9b26150cd410d7c19ef530b5df59",
+      "rev": "8cce8f6f2d37a0abfa579e7d9fbdac98a0ed04d2",
       "src": "https://github.com/tea-baron/differentiator.nvim"
     },
     "dusk.nvim": {
-      "rev": "285a0d3c346e221fd11ac703f7b0e03ebb52c3d1",
+      "rev": "074e010a9966a307d1cc05a6a7077aa9f7dd1640",
       "src": "https://github.com/tea-baron/dusk.nvim"
     },
     "flash.nvim": {
@@ -30,7 +30,7 @@
       "src": "https://github.com/tea-baron/markings.nvim"
     },
     "mini.nvim": {
-      "rev": "39334e0f4dec24ef159945067e222318392a65c5",
+      "rev": "e20f228837f8c18e5df54305f801d85f18142b73",
       "src": "https://github.com/nvim-mini/mini.nvim"
     },
     "multicursor.nvim": {
@@ -42,7 +42,7 @@
       "src": "https://github.com/windwp/nvim-autopairs"
     },
     "nvim-treesitter": {
-      "rev": "ff9ed1238a7ddc18bdce65b5ef94e62b441fb5f1",
+      "rev": "d3b72927d068ca6d30a7e2abf2eea660a14414a9",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter",
       "version": "'main'"
     },

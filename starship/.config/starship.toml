@@ -1,8 +1,8 @@
 # Get editor completions based on the config schema
 "$schema" = 'https://starship.rs/config-schema.json'
 
-# Custom prompt format
-format = """[ 󰉋 ](fg:#dfdfe6 bg:#222229)$directory$python$nodejs$aws$line_break $character"""
+# Custom prompt format (pure ANSI 0-15 so prompt adapts live to `dusk-distilled` & `dusk-dawn`)
+format = """[ 󰉋 ](fg:bright-white bg:black)$directory$python$nodejs$aws$line_break $character"""
 right_format = """$status $cmd_duration $git_branch$git_status"""
 
 # Inserts a blank line between shell prompts
@@ -11,22 +11,23 @@ add_newline = true
 [directory]
 truncation_length = 1
 format = "[ $path ]($style)"
-style = "fg:#dfdfe6 bg:#222229"
+style = "fg:bright-white bg:black"
 
 [character]
-success_symbol = "[󰝤](green)"
-error_symbol = "[󰝤](red)"
+success_symbol = "[󰝤](bright-white)"
+error_symbol = "[󰝤](bright-white)"
+vimcmd_symbol = "[❮](bright-white)"
 
 # Disable the package module, hiding it from the prompt completely
 [package]
 disabled = true
 
 [python]
-format = '[ 󰨓 ](fg:#dfdfe6)[python ${version}](yellow italic)[ (\($virtualenv\) )](yellow italic)'
+format = '[ 󰨓 ](bright-black)[python ${version}](yellow italic)[ (\($virtualenv\) )](yellow italic)'
 version_format = "${raw}"
 
 [nodejs]
-format = '[ 󰨓 ](fg:#dfdfe6)[node ${version}](yellow italic)'
+format = '[ 󰨓 ](bright-black)[node ${version}](yellow italic)'
 detect_files = ["package-lock.json", "yarn.lock", "bun.lock"]
 detect_folders = ["node_modules"]
 version_format = "${raw}"
@@ -43,7 +44,7 @@ ahead = "⇡${count}"
 behind = "⇣${count}"
 
 [cmd_duration]
-format = '[ 󰨓 ](fg:#dfdfe6)[$duration](yellow)'
+format = '[ 󰨓 ](bright-black)[$duration](yellow)'
 
 [status]
 disabled = false

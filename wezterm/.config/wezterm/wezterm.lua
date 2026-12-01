@@ -1,6 +1,7 @@
 -- Pull wezterm API
 local wezterm = require("wezterm")
 local keybindings = require("keybindings")
+local themes = require("themes")
 -- Plugin to allow motions between nvim and wezterm panes.
 local smart_splits = wezterm.plugin.require('https://github.com/mrjones2014/smart-splits.nvim')
 -- Plugin to allow session savings/persistance for workspaces
@@ -14,15 +15,39 @@ local config = wezterm.config_builder()
 config.max_fps = 120
 config.enable_kitty_keyboard = true
 
--- Set colorscheme and font
-local selectedScheme = "Sonokai (Gogh)"
-config.color_scheme = selectedScheme
-config.font = wezterm.font { family = "Maple Mono NF", weight = "Medium"}
-config.font_size = 14
-config.audible_bell = 'Disabled'
-config.colors = {
-    split = '#99bbff'
+-- Register unified `dusk-distilled` (dark) & `dusk-dawn` (light) schemes and follow OS appearance
+config.color_schemes = themes.schemes
+local active_scheme = themes.detect_scheme()
+config.color_scheme = active_scheme
+config.font = wezterm.font { family = "Maple Mono NF", weight = "DemiBold" }
+config.font_rules = {
+    -- Keep dim/secondary text (`Intensity = Half`, e.g. thought traces & metadata) at Medium
+    -- instead of dropping to wispy Light (300), and lift Bold to ExtraBold (800) so bold
+    -- keywords preserve strong weight contrast against DemiBold (600) base text.
+    {
+        intensity = "Half",
+        italic = false,
+        font = wezterm.font { family = "Maple Mono NF", weight = "Medium" },
+    },
+    {
+        intensity = "Half",
+        italic = true,
+        font = wezterm.font { family = "Maple Mono NF", weight = "Medium", style = "Italic" },
+    },
+    {
+        intensity = "Bold",
+        italic = false,
+        font = wezterm.font { family = "Maple Mono NF", weight = "ExtraBold" },
+    },
+    {
+        intensity = "Bold",
+        italic = true,
+        font = wezterm.font { family = "Maple Mono NF", weight = "ExtraBold", style = "Italic" },
+    },
 }
+config.font_size = 14
+config.bold_brightens_ansi_colors = "No"
+config.audible_bell = 'Disabled'
 
 -- Get rid of the tab bar and put the status bar in the bottom.
 config.enable_tab_bar = false
@@ -34,7 +59,12 @@ config.show_new_tab_button_in_tab_bar = false
 -- Whole window settings
 config.adjust_window_size_when_changing_font_size = false
 config.scrollback_lines = 5000
-config.window_background_opacity = 0.98
+config.window_background_opacity = 1.0
+-- Keep all panes uniform brightness (no dimming on inactive splits)
+config.inactive_pane_hsb = {
+    saturation = 1.0,
+    brightness = 1.0,
+}
 
 local default_padding = {
     left = "1.5cell",
@@ -47,21 +77,7 @@ config.window_padding = default_padding
 -- Remove the top macos bar and set the tab bar font
 config.window_decorations = "RESIZE|MACOS_FORCE_SQUARE_CORNERS"
 
-local border_color = '#70708f'
-config.window_frame = {
-    font = wezterm.font { family = "Maple Mono NF", weight = "Medium" },
-    font_size = 15,
-    active_titlebar_bg = "none",
-    inactive_titlebar_bg = "none",
-    border_left_width = '0.25cell',
-    border_right_width = '0.25cell',
-    border_bottom_height = '0.12cell',
-    border_top_height = '0.12cell',
-    border_left_color = border_color,
-    border_right_color = border_color,
-    border_bottom_color = border_color,
-    border_top_color = border_color,
-}
+config.window_frame = themes.build_window_frame(active_scheme)
 
 -- PLUGIN: sessions
 -- https://github.com/abidibo/wezterm-sessions/

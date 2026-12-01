@@ -23,20 +23,84 @@ if command -v fzf >/dev/null 2>&1; then
     source <(fzf --zsh)
 fi
 
-# Initialize starship prompt usage.
-if command -v starship >/dev/null 2>&1; then
+# Initialize starship prompt once per shell process (using a non-exported shell variable
+# so nested shells like Neovim :terminal still init starship, while repeated
+# `source ~/.zshrc` never recursively wraps `starship_zle-keymap-select-wrapped`).
+if command -v starship >/dev/null 2>&1 && [[ -z "${_STARSHIP_INIT_DONE:-}" ]]; then
+    _STARSHIP_INIT_DONE=1
     eval "$(starship init zsh)"
 fi
 
 # --------------------------------------------------------------------------------
 # Aliases
 # --------------------------------------------------------------------------------
-alias ls="lsd"
+# Snacks Explorer style `ls` wrapper around `eza`:
+# Keeps folder icons colored (ANSI slot 11 -> steel-blue) and resets folder names to Default ink.
+unalias ls 2>/dev/null
+function ls() {
+    if ! command -v eza >/dev/null 2>&1; then
+        command ls "$@"
+        return
+    fi
+
+    if [[ ! -t 1 ]]; then
+        command eza --icons=never --color=never "$@"
+        return
+    fi
+
+    local -a layout_args=(--grid)
+    local -a eza_args=()
+    local seen_ddash=0
+    local arg
+    for arg in "$@"; do
+        if (( seen_ddash )); then
+            eza_args+=("$arg")
+            continue
+        fi
+        case "$arg" in
+            --)
+                seen_ddash=1
+                eza_args+=("$arg")
+                continue
+                ;;
+            --depth)
+                eza_args+=(--level)
+                continue
+                ;;
+            --depth=*)
+                eza_args+=("--level=${arg#--depth=}")
+                continue
+                ;;
+        esac
+        eza_args+=("$arg")
+        case "$arg" in
+            --long|--tree|--oneline|--grid|--across)
+                layout_args=()
+                ;;
+            --*) ;;
+            -*[lT1Gx]*)
+                layout_args=()
+                ;;
+        esac
+    done
+
+    command eza \
+        --icons=always \
+        --color=always \
+        --time-style=relative \
+        --sort=modified \
+        --reverse \
+        --width="${COLUMNS:-80}" \
+        "${layout_args[@]}" \
+        "${eza_args[@]}" \
+        | perl -CSD -pe 's/\e\[93m[^\x00-\x7f]\S*\s+\K/\e[39m/g'
+    return $pipestatus[1]
+}
 alias la="ls -a"
 alias ll="ls -la"
 alias lt="ls --tree"
 alias lta="ls -a --tree"
-alias lsa="lsd --long --header"
+alias lsa="ls --long --header"
 alias cat="bat"
 alias catp="bat --plain"
 alias xcode="open -a Xcode"
@@ -45,40 +109,38 @@ alias v="nvim"
 alias vv="nvim ."
 alias venv='source .venv/bin/activate'
 alias btm="btm -b"
-alias htop="btm -b"
+alias top="btm"
+alias htop="btm"
 
 # --------------------------------------------------------------------------------
 # Exports
 # --------------------------------------------------------------------------------
-# Pastel per-extension colors for `lsd` matching Neovim's `mini.icons` palette
+# Distilled ANSI 0-15 `LS_COLORS` matching `dusk-distilled` & `dusk-dawn`:
+# Directories use slot 11 (`93` -> Snacks steel-blue);
+# regular files stay plain fg (Nerd Font icons identify file types).
+# Executables are green, symlinks teal, secrets crimson, and lock/db artifacts grey.
 _build_ls_colors() {
-    local yellow="38;2;239;208;137"
-    local purple="38;2;190;152;224"
-    local blue="38;2;124;170;217"
-    local green="38;2;156;209;160"
-    local cyan="38;2;147;199;194"
-    local peach="38;2;242;170;126"
-    local coral="38;2;226;125;135"
-    local grey="38;2;142;147;159"
+    local dir="93"
+    local exec="32"
+    local link="36"
+    local secret="31"
+    local muted="90"
 
     local entries=(
         "ow=0" "tw=0"
-        "di=$yellow" "ex=$purple" "ln=$cyan"
-        "*.py=$blue" "*.pyi=$blue"
-        "*.lua=$purple"
-        "*.ts=$blue" "*.tsx=$blue" "*.js=$yellow" "*.jsx=$yellow" "*.svelte=$peach"
-        "*.c=$blue" "*.h=$blue" "*.swift=$peach" "*.kt=$purple" "*.kts=$purple" "*.nim=$yellow"
-        "*.toml=$cyan" "*.yaml=$cyan" "*.yml=$cyan" "*.json=$cyan" "*.jsonc=$cyan"
-        "*.md=$green" "*.txt=$green"
-        "*.sh=$green" "*.zsh=$green" "*.bash=$green"
-        "*.env=$coral" "*.p8=$coral" "*.pem=$coral" "*.key=$coral"
-        "*.sqlite=$grey" "*.sqlite-wal=$grey" "*.sqlite-shm=$grey" "*.db=$grey" "*.lock=$grey"
+        "di=$dir" "ex=$exec" "ln=$link"
+        "*.env=$secret" "*.p8=$secret" "*.pem=$secret" "*.key=$secret"
+        "*.lock=$muted" "package-lock.json=$muted" "Pipfile.lock=$muted"
+        "*.sqlite=$muted" "*.sqlite-wal=$muted" "*.sqlite-shm=$muted" "*.db=$muted"
     )
     print -r -- "${(j.:.)entries}"
 }
 export LS_COLORS="$(_build_ls_colors)"
 unset -f _build_ls_colors
 export EDITOR="nvim"
+export BAT_THEME="ansi"
+export EZA_CONFIG_DIR="$HOME/.config/eza"
+export EZA_ICON_SPACING=2
 export WEZTERM_CONFIG_FILE="$HOME/.config/wezterm/wezterm.lua"
 
 if [[ -d "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home" ]]; then
@@ -86,13 +148,8 @@ if [[ -d "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home" ]]; then
 fi
 
 # Tree preview for fzf (ignores noisy build/cache folders)
-export FZF_LSD_IGNORES="--ignore-glob '.venv'\
- --ignore-glob '__pycache__'\
- --ignore-glob '*.pyc'\
- --ignore-glob '*.cpython*'\
- --ignore-glob '.vscode'\
- --ignore-glob '.pytest_cache'"
-export FZF_LSD_PREVIEW="lsd --color always --icon always --tree $FZF_LSD_IGNORES"
+export FZF_EZA_IGNORES=".venv|__pycache__|*.pyc|*.cpython*|.vscode|.pytest_cache|.git"
+export FZF_EZA_PREVIEW="eza --color=always --icons=always --all --tree --level=3 --ignore-glob '$FZF_EZA_IGNORES'"
 
 export FZF_LIST_DIRECTORIES="fd --type d --hidden --exclude .git"
 export FZF_LIST_FILES="fd --type f --hidden --exclude .git"
@@ -103,7 +160,7 @@ export FZF_CTRL_T_OPTS="--preview 'bat -n -r :100 --color=always {}'"
 # The filetree is much flatter so we can do preview 30%
 export FZF_ALT_C_COMMAND=$FZF_LIST_DIRECTORIES
 export FZF_ALT_C_OPTS="
- --preview '$FZF_LSD_PREVIEW -d {}'
+ --preview \"$FZF_EZA_PREVIEW {} | perl -CSD -pe 's/\\e\\[93m[^\\x00-\\x7f]\\S*\\s+\\K/\\e[39m/g'\"
  --preview-window 'right,30%'"
 
 # Arguments for searching in history
@@ -121,7 +178,7 @@ export FZF_DEFAULT_OPTS="
  --pointer '○'
  --marker '⏺'
  --height 100%
- --preview \"$FZF_LSD_PREVIEW -d {}\"
+ --preview \"$FZF_EZA_PREVIEW {} | perl -CSD -pe 's/\\e\\[93m[^\\x00-\\x7f]\\S*\\s+\\K/\\e[39m/g'\"
  --preview-window 'right,50%'
  --layout reverse-list
  --info inline
@@ -134,10 +191,11 @@ export FZF_DEFAULT_OPTS="
     fi'
  --bind 'ctrl-p:toggle-preview'
  --bind 'ctrl-y:execute-silent(echo -n {2..} | pbcopy)'
- --color bg:#1c2025,fg:#e3e2d9,hl:#e5c07b
- --color bg+:#2c323a,fg+:#ececd5,hl+:#e5c07b
- --color pointer:#AF86D1,marker:#8ab895,info:#7CAAD9
- --color border:#70708f,gutter:#1c2025
+ --color=16
+ --color bg:-1,fg:-1,hl:3
+ --color bg+:0,fg+:-1,hl+:3
+ --color pointer:1,marker:2,info:4
+ --color border:8,gutter:-1
  --color header:italic"
 
 # --------------------------------------------------------------------------------
@@ -187,8 +245,8 @@ help() {
     print -P "%B%F{cyan}######################## Shell Help ########################%F%B"
     print -P "%B%F{blue}Files%f%b"
     print "  ff              FZF picker for cd/open"
-    print "  ls              lsd (relative dates)"
-    print "  la ll lt lsa    lsd variants (all)(long)(tree)(all-long)"
+    print "  ls              eza (relative dates, icons, newest first)"
+    print "  la ll lt lsa    eza variants (all)(long)(tree)(long+header)"
     print "  zmv             regex file moves (-n dryrun) (-i interactive)"
     print ""
     print -P "%B%F{red}Editors/Viewers%f%b"
@@ -242,9 +300,7 @@ autoload zmv
 
 # Run functions on directory change.
 chpwd() {
-    if command -v lsd >/dev/null 2>&1; then
-        command lsd
-    fi
+    ls
 }
 
 # Allows local overrides for zshrc.
