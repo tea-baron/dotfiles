@@ -21,10 +21,6 @@
       "rev": "5f0f270fdc7c5b0c21d903ee85b9cb06f2ac636a",
       "src": "https://github.com/folke/flash.nvim"
     },
-    "kulala.nvim": {
-      "rev": "de0e6370e4ffa1a8da95cb4ff9b8a3057e0ac6e5",
-      "src": "https://github.com/mistweaverco/kulala.nvim"
-    },
     "markings.nvim": {
       "rev": "ed2025d0c30b89cca8c6895bbacfd75c95778831",
       "src": "https://github.com/tea-baron/markings.nvim"
@@ -41,10 +37,6 @@
       "rev": "3172f40c16563db871a58f20d205c710ad782311",
       "src": "https://github.com/windwp/nvim-autopairs"
     },
-    "nvim-rip-substitute": {
-      "rev": "e3e1696bf934af7ae9130daabcafa07d9176d195",
-      "src": "https://github.com/chrisgrieser/nvim-rip-substitute"
-    },
     "nvim-treesitter": {
       "rev": "ff9ed1238a7ddc18bdce65b5ef94e62b441fb5f1",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter",
@@ -53,6 +45,10 @@
     "nvim-ts-autotag": {
       "rev": "d7220b55e16ed3c04e88086256def5d282429493",
       "src": "https://github.com/windwp/nvim-ts-autotag"
+    },
+    "replacement.nvim": {
+      "rev": "ae4208bf704ae45651e71be48bdfb43fb2ca7df1",
+      "src": "https://github.com/tea-baron/replacement.nvim"
     },
     "smart-splits.nvim": {
       "rev": "ac11b8ed1efe7cca7bb3eae9c588163c926c6894",

@@ -12,6 +12,7 @@ end
 
 local config = wezterm.config_builder()
 config.max_fps = 120
+config.enable_kitty_keyboard = true
 
 -- Set colorscheme and font
 local selectedScheme = "Sonokai (Gogh)"

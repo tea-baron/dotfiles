@@ -54,6 +54,14 @@ local function build_mode_segment()
 end
 
 local function build_searchcount_segment()
+	if vim.bo.filetype == "bigfile" then
+		local big = vim.b.bigfile_search
+		if not big or (big.total or 0) == 0 then
+			return ""
+		end
+		local total = big.truncated and (tostring(big.total) .. "+") or tostring(big.total)
+		return wrap_highlight("StatusLineSection", string.format(" [%d/%s] ", big.current or 0, total))
+	end
 	if vim.v.hlsearch == 0 then
 		return ""
 	end

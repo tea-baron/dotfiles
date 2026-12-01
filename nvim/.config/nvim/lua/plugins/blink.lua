@@ -1,3 +1,12 @@
+local function resolve_path_icon(ctx)
+	if ctx.source_name ~= "Path" then
+		return nil, nil
+	end
+	local category = vim.endswith(ctx.label, "/") and "directory" or "file"
+	local icon, hl = require("mini.icons").get(category, ctx.label)
+	return icon, hl
+end
+
 require("blink.cmp").setup({
 	keymap = {
 		preset = "default",
@@ -22,24 +31,12 @@ require("blink.cmp").setup({
 				components = {
 					kind_icon = {
 						text = function(ctx)
-							local icon = ctx.kind_icon
-							if ctx.source_name == "Path" then
-								local dev_icon, _ = require("nvim-web-devicons").get_icon(ctx.label)
-								if dev_icon then
-									icon = dev_icon
-								end
-							end
+							local icon = resolve_path_icon(ctx) or ctx.kind_icon
 							return icon .. ctx.icon_gap
 						end,
 						highlight = function(ctx)
-							local hl = ctx.kind_hl
-							if ctx.source_name == "Path" then
-								local dev_icon, dev_hl = require("nvim-web-devicons").get_icon(ctx.label)
-								if dev_icon then
-									hl = dev_hl
-								end
-							end
-							return hl
+							local icon, hl = resolve_path_icon(ctx)
+							return icon and hl or ctx.kind_hl
 						end,
 					},
 				},

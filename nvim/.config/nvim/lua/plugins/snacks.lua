@@ -42,11 +42,7 @@ local function expand_directory_recursively(picker)
 end
 
 snacks.setup({
-	bigfile = {
-		enabled = true,
-		size = 10 * 1024 * 1024, -- 10 MB
-		line_length = 100000,
-	},
+	bigfile = { enabled = false }, -- Replaced by native `modules.bigfile` (with async `rg` search)
 	image = { enabled = true },
 	statuscolumn = { enabled = true },
 	words = { enabled = true },
@@ -84,6 +80,9 @@ snacks.setup({
 		enabled = true,
 		layout = { preset = "default" },
 		sources = {
+			buffers = {
+				nofile = true,
+			},
 			explorer = {
 				hidden = true,
 				ignored = false,

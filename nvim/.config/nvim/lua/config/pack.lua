@@ -103,7 +103,6 @@ local plugin_manifest = {
 	{ repo = "windwp/nvim-autopairs" },
 	{ repo = "windwp/nvim-ts-autotag", config = "plugins.pairs" },
 	{ repo = "Wansmer/treesj", config = "plugins.treesj" },
-	{ repo = "chrisgrieser/nvim-rip-substitute", config = "plugins.rip-substitute" },
 	{ repo = "folke/flash.nvim", config = "plugins.flash" },
 	{ repo = "jake-stewart/multicursor.nvim", config = "plugins.multicursor" },
 
@@ -116,8 +115,8 @@ local plugin_manifest = {
 	-- Database client
 	{ repo = "tea-baron/databased.nvim", config = "plugins.databased" },
 
-	-- HTTP client
-	{ repo = "mistweaverco/kulala.nvim", config = "plugins.rest" },
+	-- Search & replace
+	{ repo = "tea-baron/replacement.nvim", config = "plugins.replacement" },
 }
 
 -- =============================================================================

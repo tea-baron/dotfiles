@@ -8,7 +8,6 @@ which_key.add({
 	{ "<leader>d", group = "database" },
 	{ "<leader>f", group = "find" },
 	{ "<leader>g", group = "git" },
-	{ "<leader>h", group = "http" },
 	{ "<leader>m", group = "multicursor" },
 	{ "<leader>q", group = "quickfix & undo" },
 	{ "<leader>s", group = "splits" },

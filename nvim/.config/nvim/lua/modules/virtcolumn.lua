@@ -16,7 +16,7 @@ function M.setup(opts)
 
 	vim.api.nvim_set_decoration_provider(ns, {
 		on_win = function(_, win, buf)
-			if vim.bo[buf].buftype ~= "" then
+			if vim.bo[buf].buftype ~= "" or vim.bo[buf].filetype == "bigfile" then
 				return false
 			end
 			if vim.api.nvim_win_get_config(win).relative ~= "" then
