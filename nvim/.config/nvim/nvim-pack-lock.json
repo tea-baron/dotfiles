@@ -26,7 +26,7 @@
       "src": "https://github.com/folke/flash.nvim"
     },
     "markings.nvim": {
-      "rev": "ed2025d0c30b89cca8c6895bbacfd75c95778831",
+      "rev": "b839c70a55f513a0b5ace51c4219f5e7374a8a49",
       "src": "https://github.com/tea-baron/markings.nvim"
     },
     "mini.nvim": {

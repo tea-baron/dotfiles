@@ -1,0 +1,1513 @@
+#!/usr/bin/env python3
+"""Lightweight per-project sandbox CLI for AI agents and subshells.
+
+Default mode uses native `mise exec` OS-kernel sandboxing (macOS Seatbelt /
+Linux Landlock). Pass `--vm` for a full Linux microVM via `microsandbox` (`msb`)
+driven by the exact same `.sandbox.toml`.
+
+Usage:
+  sb [options] <command> [args...]     Run command in local OS sandbox
+  sb --vm [options] [command] [args..] Run command in Linux microVM (microsandbox)
+  sb add [--ro] <path> [path...]       Allow path(s) in .sandbox.toml (default: rw)
+  sb rm <path> [path...]               Remove path(s) from .sandbox.toml
+  sb env allow <VAR> [VAR...]          Allow env var(s) / wildcards in .sandbox.toml
+  sb env deny <VAR> [VAR...]           Remove env var(s) from .sandbox.toml
+  sb status                            Show effective paths, env, and VM config
+  sb clean [-y] [--list]               Remove this project's VM + persist volume
+  sb vm-build                          Build/refresh the `sb-base` VM snapshot (zsh, starship, eza, mise)
+  sb edit                              Open .sandbox.toml in $EDITOR
+  sb init                              Create a starter .sandbox.toml in project root
+
+Run options (must appear before <command>):
+  --vm                                 Use microsandbox Linux microVM
+  --persist                            Mount persistent /root volume across reloads (implies --vm)
+  --no-persist                         Disable persistent volume even if set in .sandbox.toml
+  --profile <name>                     Force agent profile (agy|claude|codex|omp|none)
+  --image <image>                      Override VM OCI image (implies --vm)
+  --memory <size>                      Override VM memory, e.g. 2G, 4096M (implies --vm)
+  --cpus <n>                           Override VM vCPUs (implies --vm)
+  --dry-run                            Print resolved command without executing
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+CONFIG_FILENAME = ".sandbox.toml"
+BASE_SNAPSHOT_NAME = "sb-base"
+BASE_OCI_IMAGE = "debian:trixie-slim"
+
+DEFAULT_VM_CONFIG: dict[str, Any] = {
+    "image": BASE_SNAPSHOT_NAME,
+    "memory": "2048M",
+    "cpus": 4,
+    "persist": False,
+}
+
+VM_PERSIST_PATH_ENV = (
+    "/root/.local/share/mise/shims:/root/.local/bin:/root/.cargo/bin:/root/.bun/bin:"
+    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+)
+
+# Agent-specific state directories and env prefixes unlocked ONLY when that
+# agent is invoked (or explicitly selected with `--profile`).
+AGENT_PROFILES: dict[str, dict[str, list[str]]] = {
+    "agy": {
+        "write": [
+            "~/.gemini",
+            "~/Library/Application Support/Antigravity",
+        ],
+        "read": [],
+        "env": ["GEMINI_*", "GOOGLE_*", "ANTIGRAVITY_*"],
+    },
+    "claude": {
+        "write": ["~/.claude", "~/.claude.json"],
+        "read": [],
+        "env": ["ANTHROPIC_*", "CLAUDE_*"],
+    },
+    "codex": {
+        "write": ["~/.codex"],
+        "read": [],
+        "env": ["OPENAI_*", "CODEX_*"],
+    },
+    "omp": {
+        "write": ["~/.omp", "~/.pi"],
+        "read": [],
+        "env": ["ANTHROPIC_*", "OPENAI_*", "GEMINI_*", "GOOGLE_*", "OPENROUTER_*", "OMP_*"],
+    },
+}
+
+# Minimal read-only host files so sandboxed shells/tools feel identical to normal zsh.
+BASE_READ_PATHS: list[str] = [
+    "/private/var/select",
+    "/etc",
+    "/private/etc",
+    "~/.gitconfig",
+    "~/.config/git",
+    "~/.zshrc",
+    "~/.zshenv",
+    "~/.zprofile",
+    "~/.zshrc.local",
+    "~/.antidote",
+    "~/.zsh_plugins.txt",
+    "~/.zsh_plugins.zsh",
+    "~/Library/Caches/antidote",
+    "~/.cache/antidote",
+    "~/.config/starship.toml",
+    "~/.config/eza",
+    "~/.config/mise",
+    "~/.config/nvim",
+    "~/.local/bin",
+    "~/.local/share/mise",
+    "~/.local/share/uv",
+    "~/.local/share/nvim",
+]
+
+# Non-secret terminal/UX environment variables forwarded into local sandboxes.
+BASE_ENV_VARS: list[str] = [
+    "SB_LOCAL",
+    "MISE_STATE_DIR",
+    "MISE_CACHE_DIR",
+    "STARSHIP_CACHE",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
+    "HISTFILE",
+    "SB_HISTFILE",
+    "TMPDIR",
+    "EDITOR",
+    "VISUAL",
+    "PAGER",
+    "BAT_THEME",
+    "EZA_CONFIG_DIR",
+    "EZA_ICON_SPACING",
+    "STARSHIP_CONFIG",
+    "MISE_SHELL",
+    "TERM_PROGRAM",
+    "TERM_PROGRAM_VERSION",
+    "WEZTERM_PANE",
+    "WEZTERM_EXECUTABLE",
+    "NO_COLOR",
+    "CLICOLOR",
+    "CLICOLOR_FORCE",
+]
+
+
+class Style:
+    def __init__(self, enabled: bool) -> None:
+        self.on = enabled
+
+    def wrap(self, code: str, text: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if self.on else text
+
+    def bold(self, s: str) -> str:
+        return self.wrap("1", s)
+
+    def dim(self, s: str) -> str:
+        return self.wrap("90", s)
+
+    def accent(self, s: str) -> str:
+        return self.wrap("93", s)  # Snacks steel-blue (slot 11)
+
+    def green(self, s: str) -> str:
+        return self.wrap("32", s)
+
+    def amber(self, s: str) -> str:
+        return self.wrap("33", s)
+
+    def purple(self, s: str) -> str:
+        return self.wrap("35", s)
+
+    def red(self, s: str) -> str:
+        return self.wrap("31", s)
+
+
+S = Style(sys.stdout.isatty() and not os.environ.get("NO_COLOR"))
+S_ERR = Style(sys.stderr.isatty() and not os.environ.get("NO_COLOR"))
+
+
+def die(msg: str, code: int = 1) -> None:
+    print(f"{S_ERR.red('sb:')} {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def info(msg: str) -> None:
+    print(f"{S.accent('sb')} {msg}")
+
+
+# =============================================================================
+# Project Root, Git Worktree, and Config Helpers
+# =============================================================================
+
+
+def find_git_root(start: Path) -> Path | None:
+    home = Path.home().resolve()
+    cur = start.resolve()
+    while True:
+        if (cur / ".git").exists():
+            return cur
+        if cur == home or cur.parent == cur:
+            return None
+        cur = cur.parent
+
+
+def find_config_file(start: Path) -> Path | None:
+    home = Path.home().resolve()
+    git_root = find_git_root(start)
+    stop_at = git_root if git_root else home
+    cur = start.resolve()
+    while True:
+        candidate = cur / CONFIG_FILENAME
+        if candidate.is_file():
+            return candidate
+        if cur == stop_at or cur == home or cur.parent == cur:
+            return None
+        cur = cur.parent
+
+
+def resolve_project_root(start: Path) -> tuple[Path, Path]:
+    """Return `(project_root, config_path)` (config_path may not exist yet)."""
+    existing = find_config_file(start)
+    if existing:
+        return existing.parent, existing
+    git_root = find_git_root(start)
+    root = git_root if git_root else start.resolve()
+    return root, root / CONFIG_FILENAME
+
+
+def detect_git_worktree_dirs(project_root: Path) -> list[Path]:
+    """If `.git` is a worktree pointer file, return its gitdir and commondir."""
+    dot_git = project_root / ".git"
+    if not dot_git.is_file():
+        return []
+    try:
+        text = dot_git.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    match = re.search(r"^gitdir:\s*(.+)$", text, re.MULTILINE)
+    if not match:
+        return []
+    raw_gitdir = Path(match.group(1).strip())
+    gitdir = raw_gitdir if raw_gitdir.is_absolute() else (project_root / raw_gitdir)
+    gitdir = gitdir.resolve()
+    paths = [gitdir]
+
+    commondir_file = gitdir / "commondir"
+    if commondir_file.is_file():
+        try:
+            raw_common = Path(commondir_file.read_text(encoding="utf-8").strip())
+            common = raw_common if raw_common.is_absolute() else (gitdir / raw_common)
+            common = common.resolve()
+            if common not in paths:
+                paths.append(common)
+        except OSError:
+            pass
+    return paths
+
+
+def empty_config() -> dict[str, Any]:
+    return {"read": [], "write": [], "env": [], "vm": {}}
+
+
+def load_config(config_path: Path) -> dict[str, Any]:
+    if not config_path.is_file():
+        return empty_config()
+    try:
+        raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        die(f"failed to parse {config_path}: {exc}")
+
+    cfg = empty_config()
+    for key in ("read", "write", "env"):
+        val = raw.get(key, [])
+        if not isinstance(val, list) or not all(isinstance(item, str) for item in val):
+            die(f"{config_path}: `{key}` must be a list of strings")
+        cfg[key] = list(dict.fromkeys(val))
+
+    vm_raw = raw.get("vm", {})
+    if not isinstance(vm_raw, dict):
+        die(f"{config_path}: `[vm]` must be a table")
+    cfg["vm"] = dict(vm_raw)
+    return cfg
+
+
+def format_toml_list(key: str, items: list[str]) -> str:
+    if not items:
+        return f"{key} = []"
+    if len(items) == 1:
+        return f"{key} = [{json.dumps(items[0])}]"
+    inner = "\n".join(f"  {json.dumps(item)}," for item in items)
+    return f"{key} = [\n{inner}\n]"
+
+
+def format_toml_value(val: Any) -> str:
+    if isinstance(val, bool):
+        return str(val).lower()
+    if isinstance(val, int):
+        return str(val)
+    return json.dumps(str(val))
+
+
+def save_config(config_path: Path, cfg: dict[str, Any]) -> None:
+    lines = [
+        "# Project sandbox permissions (managed by `sb`)",
+        format_toml_list("read", cfg.get("read", [])),
+        format_toml_list("write", cfg.get("write", [])),
+        format_toml_list("env", cfg.get("env", [])),
+    ]
+    vm = cfg.get("vm", {})
+    if vm:
+        lines.append("")
+        lines.append("[vm]")
+        ordered_keys = ("image", "memory", "cpus", "persist")
+        for key in ordered_keys:
+            if key in vm:
+                lines.append(f"{key} = {format_toml_value(vm[key])}")
+        for key, val in vm.items():
+            if key not in ordered_keys:
+                lines.append(f"{key} = {format_toml_value(val)}")
+    config_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def normalize_stored_path(raw: str, project_root: Path) -> str:
+    """Format a user-supplied path nicely for storage in `.sandbox.toml`."""
+    expanded = Path(os.path.expanduser(raw))
+    resolved = expanded.resolve() if expanded.is_absolute() else (Path.cwd() / expanded).resolve()
+    home = Path.home().resolve()
+
+    # Keep relative paths inside the parent workspace (e.g. `../adjacent`) readable and portable.
+    try:
+        rel = os.path.relpath(resolved, project_root)
+        if not rel.startswith("../../.."):
+            return rel
+    except ValueError:
+        pass
+
+    try:
+        rel_home = resolved.relative_to(home)
+        return f"~/{rel_home}"
+    except ValueError:
+        return str(resolved)
+
+
+def resolve_config_path(entry: str, project_root: Path) -> Path:
+    expanded = Path(os.path.expanduser(entry))
+    if expanded.is_absolute():
+        return expanded
+    return (project_root / expanded).resolve()
+
+
+def add_resolved_paths(bucket: list[str], seen: set[str], raw_path: str | Path, must_exist: bool = False) -> None:
+    """Append both the logical path and its realpath (for stowed dotfiles symlinks)."""
+    p = Path(os.path.expanduser(str(raw_path)))
+    if must_exist and not p.exists() and not p.is_symlink():
+        return
+
+    candidates = [str(p)]
+    try:
+        real = str(p.resolve())
+        if real not in candidates:
+            candidates.append(real)
+    except OSError:
+        pass
+
+    for cand in candidates:
+        if cand not in seen:
+            seen.add(cand)
+            bucket.append(cand)
+
+
+def detect_agent_profile(command: list[str], forced: str | None) -> str | None:
+    if forced is not None:
+        if forced == "none":
+            return None
+        if forced not in AGENT_PROFILES:
+            valid = ", ".join([*AGENT_PROFILES.keys(), "none"])
+            die(f"unknown profile '{forced}' (expected one of: {valid})")
+        return forced
+    if not command:
+        return None
+    base = Path(command[0]).name
+    if base in AGENT_PROFILES:
+        return base
+    return None
+
+
+# =============================================================================
+# Management Subcommands (`add`, `rm`, `env`, `status`, `edit`, `init`)
+# =============================================================================
+
+
+def cmd_init(project_root: Path, config_path: Path) -> None:
+    if config_path.exists():
+        info(f"{S.dim('already exists:')} {config_path}")
+        return
+    cfg = empty_config()
+    cfg["vm"] = dict(DEFAULT_VM_CONFIG)
+    save_config(config_path, cfg)
+    info(f"created {S.green(str(config_path))}")
+
+
+def cmd_add(args: list[str], project_root: Path, config_path: Path) -> None:
+    read_only = False
+    raw_paths: list[str] = []
+    for arg in args:
+        if arg in ("--ro", "-r", "--read-only"):
+            read_only = True
+        elif arg in ("--rw", "-w", "--read-write"):
+            read_only = False
+        elif arg.startswith("-"):
+            die(f"unknown option for `sb add`: {arg}")
+        else:
+            raw_paths.append(arg)
+
+    if not raw_paths:
+        die("usage: sb add [--ro] <path> [path...]")
+
+    cfg = load_config(config_path)
+    target_key = "read" if read_only else "write"
+    other_key = "write" if read_only else "read"
+    mode_label = S.amber("ro") if read_only else S.green("rw")
+
+    for raw in raw_paths:
+        norm = normalize_stored_path(raw, project_root)
+        # Remove from opposite bucket so a path isn't listed in both read and write.
+        cfg[other_key] = [p for p in cfg[other_key] if p != norm]
+        if norm not in cfg[target_key]:
+            cfg[target_key].append(norm)
+        resolved = resolve_config_path(norm, project_root)
+        warn = f" {S.amber('(does not exist yet)')}" if not resolved.exists() else ""
+        info(f"added [{mode_label}] {S.bold(norm)}{warn}")
+
+    save_config(config_path, cfg)
+    print(S.dim(f"  updated {config_path} (restart running sandboxed process to apply)"))
+
+
+def cmd_rm(args: list[str], project_root: Path, config_path: Path) -> None:
+    if not args:
+        die("usage: sb rm <path> [path...]")
+    if not config_path.is_file():
+        die(f"no {CONFIG_FILENAME} found in {project_root}")
+
+    cfg = load_config(config_path)
+    removed_any = False
+    for raw in args:
+        norm = normalize_stored_path(raw, project_root)
+        target_resolved = resolve_config_path(norm, project_root)
+        matched = False
+        for key in ("read", "write"):
+            kept: list[str] = []
+            for entry in cfg[key]:
+                if entry == raw or entry == norm or resolve_config_path(entry, project_root) == target_resolved:
+                    matched = True
+                    removed_any = True
+                    info(f"removed [{S.dim(key)}] {S.bold(entry)}")
+                else:
+                    kept.append(entry)
+            cfg[key] = kept
+        if not matched:
+            print(f"{S_ERR.amber('sb:')} not found in {CONFIG_FILENAME}: {raw}", file=sys.stderr)
+
+    if removed_any:
+        save_config(config_path, cfg)
+        print(S.dim(f"  updated {config_path} (restart running sandboxed process to apply)"))
+
+
+def cmd_env(args: list[str], project_root: Path, config_path: Path) -> None:
+    if len(args) < 2 or args[0] not in ("allow", "deny", "add", "rm"):
+        die("usage: sb env <allow|deny> <VAR> [VAR...]")
+
+    action = args[0]
+    vars_list = args[1:]
+    cfg = load_config(config_path)
+
+    if action in ("allow", "add"):
+        for var in vars_list:
+            if var not in cfg["env"]:
+                cfg["env"].append(var)
+            info(f"env [{S.green('allow')}] {S.bold(var)}")
+        save_config(config_path, cfg)
+        print(S.dim(f"  updated {config_path} (restart running sandboxed process to apply)"))
+    else:
+        if not config_path.is_file():
+            die(f"no {CONFIG_FILENAME} found in {project_root}")
+        removed_any = False
+        for var in vars_list:
+            if var in cfg["env"]:
+                cfg["env"] = [v for v in cfg["env"] if v != var]
+                removed_any = True
+                info(f"env [{S.red('deny')}] {S.bold(var)}")
+            else:
+                print(f"{S_ERR.amber('sb:')} env var not in {CONFIG_FILENAME}: {var}", file=sys.stderr)
+        if removed_any:
+            save_config(config_path, cfg)
+            print(S.dim(f"  updated {config_path} (restart running sandboxed process to apply)"))
+
+
+def cmd_edit(project_root: Path, config_path: Path) -> None:
+    if not config_path.exists():
+        cmd_init(project_root, config_path)
+    editor = os.environ.get("EDITOR") or os.environ.get("VISUAL") or "nvim"
+    os.execvp(editor, [editor, str(config_path)])
+
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+ANSI_TOKEN_RE = re.compile(r"(\x1b\[[0-9;]*m)")
+
+
+def visible_len(text: str) -> int:
+    return len(ANSI_RE.sub("", text))
+
+
+def pad_ansi(text: str, width: int) -> str:
+    return text + (" " * max(0, width - visible_len(text)))
+
+
+def shorten_home(path: str | Path) -> str:
+    s = str(path)
+    home = str(Path.home())
+    if s == home:
+        return "~"
+    if s.startswith(home + "/"):
+        return "~" + s[len(home) :]
+    return s
+
+
+def wrap_ansi_cell(text: str, max_width: int) -> list[str]:
+    """Wrap ANSI-styled text to `max_width` visible columns, preserving active color state."""
+    if max_width < 4 or visible_len(text) <= max_width:
+        return [text]
+
+    # Tokenize into (char, active_sgr) pairs so colors survive line breaks cleanly.
+    styled_chars: list[tuple[str, str]] = []
+    active_sgr = ""
+    for part in ANSI_TOKEN_RE.split(text):
+        if not part:
+            continue
+        if ANSI_RE.fullmatch(part):
+            active_sgr = "" if part in ("\x1b[0m", "\x1b[m") else part
+        else:
+            for ch in part:
+                styled_chars.append((ch, active_sgr))
+
+    lines_out: list[str] = []
+    pos = 0
+    n = len(styled_chars)
+    while pos < n:
+        if n - pos <= max_width:
+            chunk = styled_chars[pos:n]
+            pos = n
+        else:
+            # Prefer breaking on whitespace or after `/` within the window.
+            split_at = -1
+            for i in range(pos + max_width, pos, -1):
+                ch = styled_chars[i - 1][0]
+                if ch == " ":
+                    split_at = i
+                    break
+                if ch == "/" and i < pos + max_width:
+                    split_at = i
+                    break
+            if split_at <= pos:
+                split_at = pos + max_width
+            chunk = styled_chars[pos:split_at]
+            pos = split_at
+            # Strip trailing spaces on wrapped line and leading spaces on next line.
+            while chunk and chunk[-1][0] == " ":
+                chunk.pop()
+            while pos < n and styled_chars[pos][0] == " ":
+                pos += 1
+
+        # Rebuild ANSI string for this wrapped line
+        buf: list[str] = []
+        cur_sgr = ""
+        for ch, sgr in chunk:
+            if sgr != cur_sgr:
+                buf.append(sgr if sgr else "\x1b[0m")
+                cur_sgr = sgr
+            buf.append(ch)
+        if cur_sgr:
+            buf.append("\x1b[0m")
+        lines_out.append("".join(buf))
+
+    return lines_out or [""]
+
+
+def render_box_table(title: str, headers: list[str], rows: list[list[str]]) -> None:
+    term_cols = shutil.get_terminal_size((80, 24)).columns
+    max_total = max(36, term_cols - 1)
+    ncols = len(headers)
+    # Borders & padding take `3 * ncols + 1` columns (`│ ` + ` │ ` + ` │`).
+    chrome = 3 * ncols + 1
+    budget = max(ncols * 6, max_total - chrome)
+
+    widths = [visible_len(h) for h in headers]
+    for row in rows:
+        for i, cell in enumerate(row):
+            widths[i] = max(widths[i], visible_len(cell))
+
+    # Shrink widest columns first until the entire table fits inside `term_cols`.
+    while sum(widths) > budget:
+        # Prefer shrinking the widest column (bias slightly toward value columns on the right).
+        best_idx = max(range(ncols), key=lambda i: (widths[i] - max(len(headers[i]), 6), i))
+        if widths[best_idx] <= 6:
+            break
+        widths[best_idx] -= 1
+
+    def border(left: str, mid: str, right: str) -> str:
+        return S.dim(left + mid.join("─" * (w + 2) for w in widths) + right)
+
+    print(f"\n{title}")
+    print(border("╭", "┬", "╮"))
+    hdr_cells = [f" {S.bold(pad_ansi(h, widths[i]))} " for i, h in enumerate(headers)]
+    print(S.dim("│") + S.dim("│").join(hdr_cells) + S.dim("│"))
+    print(border("├", "┼", "┤"))
+    for row in rows:
+        wrapped_cols = [wrap_ansi_cell(row[i], widths[i]) for i in range(ncols)]
+        row_height = max(len(c) for c in wrapped_cols)
+        for line_idx in range(row_height):
+            cells = [
+                f" {pad_ansi(wrapped_cols[i][line_idx] if line_idx < len(wrapped_cols[i]) else '', widths[i])} "
+                for i in range(ncols)
+            ]
+            print(S.dim("│") + S.dim("│").join(cells) + S.dim("│"))
+    print(border("╰", "┴", "╯"))
+
+
+def msb_sandbox_exists(msb_bin: str, vm_name: str) -> str | None:
+    """Return sandbox status ('running', 'stopped', etc.) if present in `msb list`, else None."""
+    res = subprocess.run([msb_bin, "list"], check=False, capture_output=True, text=True)
+    if res.returncode != 0:
+        return None
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if parts and parts[0] == vm_name:
+            # `msb list` columns: NAME  IMAGE  STATUS  ...
+            return parts[2].lower() if len(parts) > 2 else "present"
+    return None
+
+
+def cmd_status(project_root: Path, config_path: Path) -> None:
+    cfg = load_config(config_path)
+    vm = {**DEFAULT_VM_CONFIG, **cfg.get("vm", {})}
+    vm_name = project_vm_name(project_root)
+    vol_path = msb_volume_dir(vm_name)
+
+    msb_bin = shutil.which("msb") or str(Path.home() / ".local/share/mise/shims/msb")
+    sbx_state = msb_sandbox_exists(msb_bin, vm_name) if Path(msb_bin).exists() else None
+
+    active_mode = (
+        S.purple("󰆦 microVM (SB_VM=1)")
+        if os.environ.get("SB_VM")
+        else S.accent("󰒃 local sandbox (SB_LOCAL=1)")
+        if os.environ.get("SB_LOCAL")
+        else S.dim("host (unsandboxed)")
+    )
+    cfg_status = S.green("present") if config_path.is_file() else S.dim("not created — using defaults")
+
+    print(f"{S.bold('Sandbox Status')}  {S.dim('·')}  {active_mode}")
+
+    # Overview table
+    overview_rows = [
+        [S.dim("Root"), shorten_home(project_root)],
+        [S.dim("Config"), f"{shorten_home(config_path)} ({cfg_status})"],
+        [
+            S.dim("Env"),
+            ", ".join(cfg["env"]) if cfg["env"] else S.dim("base shell + active agent profile"),
+        ],
+    ]
+    render_box_table(S.accent("Overview"), ["Key", "Value"], overview_rows)
+
+    # Filesystem mounts table (unified across local Seatbelt & microVM)
+    mount_rows: list[list[str]] = [
+        [S.green("rw"), ".", f"{shorten_home(project_root)} {S.dim('(VM: /workspace)')}"],
+    ]
+    for d in detect_git_worktree_dirs(project_root):
+        mount_rows.append([S.green("rw"), S.dim("worktree"), shorten_home(d)])
+
+    used_dests: set[str] = {"/workspace"}
+    for entry in cfg["write"]:
+        resolved = resolve_config_path(entry, project_root)
+        vm_dest = allocate_mount_dest(resolved, used_dests)
+        mount_rows.append([S.green("rw"), entry, f"{shorten_home(resolved)} {S.dim(f'(VM: {vm_dest})')}"])
+    for entry in cfg["read"]:
+        resolved = resolve_config_path(entry, project_root)
+        vm_dest = allocate_mount_dest(resolved, used_dests)
+        mount_rows.append([S.amber("ro"), entry, f"{shorten_home(resolved)} {S.dim(f'(VM: {vm_dest})')}"])
+
+    mount_rows.append(
+        [S.amber("ro"), S.dim("auto"), S.dim("mise/uv/nvim dirs, zshrc, starship, gitconfig")]
+    )
+    render_box_table(S.green("Filesystem Access"), ["Mode", "Entry", "Path"], mount_rows)
+
+    # MicroVM table
+    image_label = str(vm["image"])
+    if image_label == BASE_SNAPSHOT_NAME:
+        snap_tag = S.green("built") if has_base_snapshot() else S.amber("auto-builds on first run")
+        image_display = f"{image_label} ({snap_tag})"
+    else:
+        image_display = image_label
+
+    persist_display = S.green("on (/root)") if vm.get("persist") else S.dim("off (--persist)")
+    vol_display = (
+        f"{S.purple(vm_name)} ({dir_size_human(vol_path)}) {S.dim(shorten_home(vol_path))}"
+        if vol_path.exists()
+        else S.dim(f"{vm_name} (not created)")
+    )
+    sbx_display = (
+        f"{S.purple(vm_name)} ({S.amber(sbx_state)})"
+        if sbx_state
+        else S.dim("none")
+    )
+    vm_rows = [
+        [S.dim("Image"), image_display],
+        [S.dim("Resources"), f"{vm['cpus']} vCPU · {vm['memory']} RAM"],
+        [S.dim("Persist"), persist_display],
+        [S.dim("Volume"), vol_display],
+        [S.dim("Sandbox"), sbx_display],
+    ]
+    render_box_table(S.purple("MicroVM (`sb --vm`)"), ["Setting", "Value"], vm_rows)
+
+
+def cmd_clean(args: list[str], project_root: Path) -> None:
+    msb_bin = find_msb_bin()
+    assume_yes = False
+    list_only = False
+    for arg in args:
+        if arg in ("-y", "--yes"):
+            assume_yes = True
+        elif arg in ("--list", "-l", "list"):
+            list_only = True
+        else:
+            die("usage: sb clean [-y|--yes] [--list]")
+
+    if list_only:
+        vols_root = msb_home_dir() / "volumes"
+        sb_vols = (
+            sorted(p for p in vols_root.iterdir() if p.is_dir() and p.name.startswith("sb-"))
+            if vols_root.is_dir()
+            else []
+        )
+        rows = [[S.purple(p.name), dir_size_human(p), S.dim(str(p))] for p in sb_vols]
+        if not rows:
+            info(f"{S.dim('no persistent sb volumes found')}")
+        else:
+            render_box_table(S.purple("Persistent sb Volumes"), ["Volume", "Size", "Path"], rows)
+        return
+
+    vm_name = project_vm_name(project_root)
+    vol_path = msb_volume_dir(vm_name)
+    sbx_state = msb_sandbox_exists(msb_bin, vm_name)
+
+    targets: list[list[str]] = []
+    if sbx_state:
+        targets.append([S.amber("VM sandbox"), S.purple(vm_name), f"state: {sbx_state}"])
+    if vol_path.exists():
+        targets.append(
+            [S.red("Persist volume"), S.purple(vm_name), f"{dir_size_human(vol_path)}  {S.dim(str(vol_path))}"]
+        )
+
+    if not targets:
+        info(f"{S.dim(f'nothing to clean for {vm_name}')}")
+        return
+
+    render_box_table(S.amber("Will Remove"), ["Kind", "Name", "Details"], targets)
+    if not assume_yes:
+        if not sys.stdin.isatty():
+            die("refusing to delete without TTY confirmation (pass `-y` / `--yes` to confirm)")
+        try:
+            reply = input(f"\n{S.bold('Proceed?')} [y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if reply not in ("y", "yes"):
+            info(S.dim("cancelled"))
+            return
+
+    if sbx_state:
+        res_vm = subprocess.run([msb_bin, "remove", vm_name], check=False, capture_output=True, text=True)
+        if res_vm.returncode == 0:
+            info(f"removed VM sandbox {S.purple(vm_name)}")
+        else:
+            die(f"failed to remove VM sandbox {vm_name}: {res_vm.stderr.strip()}")
+
+    if vol_path.exists():
+        res_vol = subprocess.run([msb_bin, "volume", "remove", vm_name], check=False, capture_output=True, text=True)
+        if res_vol.returncode == 0:
+            info(f"removed persist volume {S.purple(vm_name)} {S.dim(f'({vol_path})')}")
+        else:
+            die(f"failed to remove volume {vm_name}: {res_vol.stderr.strip()}")
+
+
+# =============================================================================
+# Local OS Kernel Sandbox (`mise exec`)
+# =============================================================================
+
+
+def prepare_ephemeral_runtime_dirs() -> tuple[Path, Path, Path, Path, Path]:
+    """Create writable `/tmp` runtime dirs for mise, starship, and XDG state/cache (nvim).
+
+    Keeps host `~/.local/state/*` and `~/.cache/*` immutable while letting nested
+    `mise activate zsh`, `starship`, and `nvim` run cleanly with zero EPERM errors.
+    """
+    base = Path("/private/tmp" if Path("/private/tmp").is_dir() else "/tmp") / f"sb-runtime-{os.getuid()}"
+    state_dir = base / "mise-state"
+    cache_dir = base / "mise-cache"
+    starship_cache = base / "starship-cache"
+    xdg_state = base / "xdg-state"
+    xdg_cache = base / "xdg-cache"
+    for d in (state_dir, cache_dir, starship_cache, xdg_state, xdg_cache):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # Seed migration marker so mise never warns about `incomplete-installs/.migrated`.
+    migrated = state_dir / "incomplete-installs" / ".migrated"
+    migrated.parent.mkdir(parents=True, exist_ok=True)
+    if not migrated.exists():
+        migrated.touch()
+
+    # Copy host `trusted-configs` markers so already-trusted `mise.toml` files don't
+    # re-prompt under `paranoid = ["config", ...]`, without giving write access to host state.
+    host_state = Path(os.environ.get("MISE_STATE_DIR", Path.home() / ".local/state/mise"))
+    host_trusted = host_state / "trusted-configs"
+    dst_trusted = state_dir / "trusted-configs"
+    if host_trusted.is_dir():
+        dst_trusted.mkdir(parents=True, exist_ok=True)
+        for entry in host_trusted.iterdir():
+            if entry.is_file():
+                target = dst_trusted / entry.name
+                try:
+                    if not target.exists() or entry.stat().st_mtime > target.stat().st_mtime:
+                        shutil.copy2(entry, target)
+                except OSError:
+                    pass
+
+    return state_dir, cache_dir, starship_cache, xdg_state, xdg_cache
+
+
+def run_local_sandbox(
+    command: list[str],
+    project_root: Path,
+    config_path: Path,
+    forced_profile: str | None,
+    dry_run: bool,
+) -> None:
+    mise_bin = shutil.which("mise") or str(Path.home() / ".local/bin/mise")
+    if not Path(mise_bin).exists():
+        die("`mise` binary not found on PATH or ~/.local/bin/mise")
+
+    cfg = load_config(config_path)
+    profile_name = detect_agent_profile(command, forced_profile)
+    profile = AGENT_PROFILES.get(profile_name, {}) if profile_name else {}
+    ephemeral_state, ephemeral_cache, starship_cache, xdg_state, xdg_cache = prepare_ephemeral_runtime_dirs()
+
+    read_paths: list[str] = []
+    read_seen: set[str] = set()
+    write_paths: list[str] = []
+    write_seen: set[str] = set()
+
+    # Project root + cwd (rw)
+    add_resolved_paths(write_paths, write_seen, project_root)
+    add_resolved_paths(write_paths, write_seen, Path.cwd())
+
+    # Git worktree metadata (only if `.git` is a worktree pointer file)
+    for wt_dir in detect_git_worktree_dirs(project_root):
+        add_resolved_paths(write_paths, write_seen, wt_dir, must_exist=True)
+
+    # Temp directories + ephemeral mise/starship/nvim runtime dirs
+    for tmp in (
+        os.environ.get("TMPDIR"),
+        "/tmp",
+        "/private/tmp",
+        ephemeral_state,
+        ephemeral_cache,
+        starship_cache,
+        xdg_state,
+        xdg_cache,
+    ):
+        if tmp:
+            add_resolved_paths(write_paths, write_seen, tmp, must_exist=True)
+
+    # User-configured write paths
+    for entry in cfg["write"]:
+        add_resolved_paths(write_paths, write_seen, resolve_config_path(entry, project_root))
+
+    # Active agent profile write paths
+    for entry in profile.get("write", []):
+        add_resolved_paths(write_paths, write_seen, entry)
+
+    # All write paths must also be readable under `--deny-read`.
+    for wp in write_paths:
+        add_resolved_paths(read_paths, read_seen, wp)
+
+    # Minimal read-only host paths (system, mise tools, shell configs)
+    for entry in BASE_READ_PATHS:
+        add_resolved_paths(read_paths, read_seen, entry, must_exist=True)
+
+    # Resolve symlink targets of stowed scripts in ~/.local/bin (e.g. eza-snacks, misei, sb)
+    local_bin = Path.home() / ".local/bin"
+    if local_bin.is_dir():
+        for bin_entry in local_bin.iterdir():
+            if bin_entry.is_symlink():
+                add_resolved_paths(read_paths, read_seen, bin_entry, must_exist=True)
+
+    # User-configured read paths
+    for entry in cfg["read"]:
+        add_resolved_paths(read_paths, read_seen, resolve_config_path(entry, project_root))
+
+    # Active agent profile read paths
+    for entry in profile.get("read", []):
+        add_resolved_paths(read_paths, read_seen, entry, must_exist=True)
+
+    # Env vars (wildcards supported directly by `mise exec --allow-env`)
+    env_vars: list[str] = list(
+        dict.fromkeys([*BASE_ENV_VARS, *profile.get("env", []), *cfg["env"]])
+    )
+
+    argv: list[str] = [
+        mise_bin,
+        "exec",
+        "--deny-read",
+        "--deny-write",
+        "--deny-env",
+    ]
+    for rp in read_paths:
+        argv.append(f"--allow-read={rp}")
+    for wp in write_paths:
+        argv.append(f"--allow-write={wp}")
+    for ev in env_vars:
+        argv.append(f"--allow-env={ev}")
+
+    argv.append("--")
+    argv.extend(command)
+
+    if dry_run:
+        if profile_name:
+            print(S.dim(f"# profile: {profile_name}"))
+        print(" ".join(shlex.quote(a) for a in argv))
+        return
+
+    env = os.environ.copy()
+    # Strip mise shims before `mise exec` so project-local `.venv/bin` and tool
+    # directories always take precedence over global shims.
+    shims_dir = str((Path.home() / ".local/share/mise/shims").resolve())
+    shims_raw = str(Path.home() / ".local/share/mise/shims")
+    if "PATH" in env:
+        env["PATH"] = ":".join(
+            p for p in env["PATH"].split(":") if p and p not in (shims_dir, shims_raw)
+        )
+    histfile = str(ephemeral_state.parent / "zsh_history")
+    env["SB_LOCAL"] = "1"
+    env["MISE_STATE_DIR"] = str(ephemeral_state)
+    env["MISE_CACHE_DIR"] = str(ephemeral_cache)
+    env["STARSHIP_CACHE"] = str(starship_cache)
+    env["XDG_STATE_HOME"] = str(xdg_state)
+    env["XDG_CACHE_HOME"] = str(xdg_cache)
+    env["HISTFILE"] = histfile
+    env["SB_HISTFILE"] = histfile
+    env.pop("SB_VM", None)
+    os.execve(mise_bin, argv, env)
+
+
+# =============================================================================
+# MicroVM Sandbox (`microsandbox` / `msb`)
+# =============================================================================
+
+
+def project_vm_name(project_root: Path) -> str:
+    slug = re.sub(r"[^a-z0-9-]", "-", project_root.name.lower()).strip("-") or "proj"
+    short_hash = hashlib.sha256(str(project_root).encode("utf-8")).hexdigest()[:8]
+    return f"sb-{slug[:24]}-{short_hash}"
+
+
+def msb_home_dir() -> Path:
+    return Path(os.environ.get("MSB_HOME", Path.home() / ".microsandbox"))
+
+
+def msb_volume_dir(vol_name: str) -> Path:
+    return msb_home_dir() / "volumes" / vol_name
+
+
+def has_base_snapshot() -> bool:
+    snap_dir = msb_home_dir() / "snapshots" / BASE_SNAPSHOT_NAME
+    return snap_dir.is_dir() and any(snap_dir.iterdir())
+
+
+def host_vm_config_entries() -> list[tuple[Path, str, bool]]:
+    """Pure-text host dotfiles synced into `sb-base` (copied at build, live `:ro` mounted at run)."""
+    home = Path.home()
+    return [
+        (home / ".config/nvim", "/etc/sb/nvim-config/nvim", True),
+        (home / ".config/starship.toml", "/etc/sb/starship.toml", False),
+        (home / ".config/eza/theme.yml", "/etc/sb/eza/theme.yml", False),
+        (home / ".local/bin/eza-snacks", "/usr/local/bin/eza-snacks", False),
+    ]
+
+
+def cmd_vm_build(args: list[str]) -> None:
+    base_image = BASE_OCI_IMAGE
+    idx = 0
+    while idx < len(args):
+        if args[idx] == "--from" and idx + 1 < len(args):
+            base_image = args[idx + 1]
+            idx += 2
+        else:
+            die("usage: sb vm-build [--from <oci-image>]")
+
+    msb_bin = find_msb_bin()
+    builder_name = "sb-base-builder"
+
+    info(f"building {S.purple(BASE_SNAPSHOT_NAME)} snapshot from {S.bold(base_image)}...")
+
+    copy_args: list[str] = []
+    for host_p, guest_p, is_dir in host_vm_config_entries():
+        if host_p.exists():
+            flag = "--copy-dir" if is_dir else "--copy-file"
+            copy_args.extend([flag, f"{host_p.resolve()}:{guest_p}"])
+
+    vm_zshrc = r"""
+# --- sb-base niceties (managed by `sb vm-build`) ---
+export LANG=C.UTF-8
+export SHELL=/usr/bin/zsh
+export EDITOR=nvim
+export VISUAL=nvim
+export STARSHIP_CONFIG=/etc/sb/starship.toml
+export EZA_CONFIG_DIR=/etc/sb/eza
+export EZA_ICON_SPACING=2
+export BAT_THEME=ansi
+export HISTFILE="${HOME}/.zsh_history"
+export HISTSIZE=10000
+export SAVEHIST=10000
+setopt HIST_IGNORE_DUPS SHARE_HISTORY
+
+autoload -Uz compinit && compinit -C
+
+if command -v mise >/dev/null 2>&1; then
+    eval "$(mise activate zsh)"
+fi
+if [ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]; then
+    source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+fi
+if [ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]; then
+    source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+fi
+if command -v fzf >/dev/null 2>&1; then
+    source /usr/share/doc/fzf/examples/key-bindings.zsh 2>/dev/null || true
+    source /usr/share/doc/fzf/examples/completion.zsh 2>/dev/null || true
+fi
+if command -v starship >/dev/null 2>&1; then
+    eval "$(starship init zsh)"
+fi
+
+alias ls="eza-snacks"
+alias la="ls -a"
+alias ll="ls -la"
+alias lt="ls --tree"
+alias lta="ls -a --tree"
+alias lsa="ls --long --header"
+alias cat="bat"
+alias catp="bat --plain"
+alias v="nvim"
+alias vv="nvim ."
+chpwd() { ls }
+# --- end sb-base ---
+""".lstrip()
+
+    setup_script = f"""
+set -eux
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends \\
+  build-essential zsh zsh-syntax-highlighting zsh-autosuggestions \\
+  git curl ca-certificates perl ripgrep fd-find bat fzf jq procps less unzip xz-utils
+ln -sf /usr/bin/fdfind /usr/local/bin/fd
+ln -sf /usr/bin/batcat /usr/local/bin/bat
+chmod +x /usr/local/bin/eza-snacks || true
+
+ARCH="$(uname -m)"
+
+# Install starship
+curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b /usr/local/bin
+
+# Install eza (matching guest arch)
+curl -fsSL "https://github.com/eza-community/eza/releases/latest/download/eza_${{ARCH}}-unknown-linux-gnu.tar.gz" \\
+  | tar -xz -C /usr/local/bin
+chmod +x /usr/local/bin/eza
+
+# Install tree-sitter CLI (needed by nvim-treesitter to compile parsers)
+TS_ARCH="x64"
+[ "$ARCH" = "aarch64" ] && TS_ARCH="arm64"
+curl -fsSL "https://github.com/tree-sitter/tree-sitter/releases/latest/download/tree-sitter-linux-${{TS_ARCH}}.gz" \\
+  | gunzip > /usr/local/bin/tree-sitter
+chmod +x /usr/local/bin/tree-sitter
+
+# Install mise
+curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
+
+# Install Neovim (latest stable Linux binary) + wrapper pointing at /etc/sb/nvim-*
+# so config & plugins stay available even when `--persist` mounts an empty volume at /root.
+NVIM_ARCH="$ARCH"
+[ "$NVIM_ARCH" = "aarch64" ] && NVIM_ARCH="arm64"
+mkdir -p /opt/nvim /etc/sb/nvim-data
+curl -fsSL "https://github.com/neovim/neovim/releases/latest/download/nvim-linux-${{NVIM_ARCH}}.tar.gz" \\
+  | tar -xz --strip-components=1 -C /opt/nvim
+cat <<'NVIM_WRAP_EOF' > /usr/local/bin/nvim
+#!/bin/sh
+export XDG_CONFIG_HOME="/etc/sb/nvim-config"
+export XDG_DATA_HOME="/etc/sb/nvim-data"
+exec /opt/nvim/bin/nvim "$@"
+NVIM_WRAP_EOF
+chmod +x /usr/local/bin/nvim
+
+# Pre-install vim.pack plugins + compile all nvim-treesitter parsers synchronously
+if [ -d /etc/sb/nvim-config/nvim ]; then
+  /usr/local/bin/nvim --headless '+qa!'
+  /usr/local/bin/nvim --headless \\
+    '+lua local src=table.concat(vim.fn.readfile(vim.fn.stdpath("config").."/lua/plugins/treesitter.lua"),"\\n"); local langs={{}}; for l in src:gmatch("\\"([a-z_]+)\\"") do if l~="data" then table.insert(langs,l) end end; require("nvim-treesitter").install(langs):wait(300000)' \\
+    '+qa!'
+fi
+
+mkdir -p /etc/zsh
+cat <<'SB_ZSHRC_EOF' >> /etc/zsh/zshrc
+{vm_zshrc}SB_ZSHRC_EOF
+
+# Ensure root's default shell is zsh and clean apt caches
+chsh -s /usr/bin/zsh root || true
+apt-get clean
+rm -rf /var/lib/apt/lists/*
+""".strip()
+
+    build_argv = [
+        msb_bin,
+        "run",
+        "--name",
+        builder_name,
+        "--replace",
+        "--cpus",
+        "4",
+        "--memory",
+        "2048M",
+        "--mkdir",
+        "/etc/sb",
+        "--mkdir",
+        "/etc/sb/eza",
+        "--mkdir",
+        "/etc/sb/nvim-config",
+        *copy_args,
+        base_image,
+        "--",
+        "/bin/sh",
+        "-c",
+        setup_script,
+    ]
+    res = subprocess.run(build_argv, check=False)
+    if res.returncode != 0:
+        die(f"failed to provision {builder_name} (exit {res.returncode})")
+
+    # Remove previous `sb-base` snapshot group if present (after clearing any stopped dependent sandboxes).
+    if has_base_snapshot():
+        rm_snap = subprocess.run(
+            [msb_bin, "snapshot", "remove", BASE_SNAPSHOT_NAME, "--all"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if rm_snap.returncode != 0:
+            die(
+                f"could not replace existing `{BASE_SNAPSHOT_NAME}` snapshot: {rm_snap.stderr.strip()}\n"
+                f"  Hint: remove stopped project sandboxes with `sb clean` (or `msb remove <name>`) and retry."
+            )
+
+    snap_res = subprocess.run(
+        [msb_bin, "snapshot", "create", BASE_SNAPSHOT_NAME, "--sandbox", builder_name, "-n", "base"],
+        check=False,
+    )
+    if snap_res.returncode != 0:
+        die(f"failed to snapshot {BASE_SNAPSHOT_NAME}")
+
+    subprocess.run([msb_bin, "remove", builder_name], check=False, capture_output=True)
+    info(f"ready! {S.purple(BASE_SNAPSHOT_NAME)} snapshot built — run {S.bold('sb --vm')} in any repo.")
+
+
+def dir_size_human(path: Path) -> str:
+    total = 0
+    for root, _, files in os.walk(path):
+        for fname in files:
+            try:
+                total += (Path(root) / fname).lstat().st_size
+            except OSError:
+                pass
+    units = ("B", "KB", "MB", "GB", "TB")
+    size = float(total)
+    for unit in units:
+        if size < 1024 or unit == units[-1]:
+            return f"{int(size)} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{total} B"
+
+
+def find_msb_bin() -> str:
+    msb_bin = shutil.which("msb")
+    if not msb_bin:
+        mise_msb = Path.home() / ".local/share/mise/shims/msb"
+        if mise_msb.exists():
+            msb_bin = str(mise_msb)
+    if not msb_bin:
+        die("`msb` (microsandbox) not found. Run `mise install microsandbox` first.")
+    return msb_bin
+
+
+def ensure_persist_volume(msb_bin: str, vol_name: str) -> Path:
+    vol_path = msb_volume_dir(vol_name)
+    if not vol_path.exists():
+        res = subprocess.run(
+            [msb_bin, "volume", "create", "--quiet", vol_name], check=False, capture_output=True, text=True
+        )
+        if res.returncode != 0 and not vol_path.exists():
+            die(f"failed to create persist volume {vol_name}: {res.stderr.strip()}")
+    return vol_path
+
+
+def allocate_mount_dest(path: Path, used: set[str]) -> str:
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", path.name) or "mount"
+    candidate = f"/mnt/{base}"
+    if candidate not in used:
+        used.add(candidate)
+        return candidate
+    idx = 2
+    while f"/mnt/{base}_{idx}" in used:
+        idx += 1
+    dest = f"/mnt/{base}_{idx}"
+    used.add(dest)
+    return dest
+
+
+def expand_host_env_patterns(patterns: list[str]) -> list[tuple[str, str]]:
+    matched: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for pat in patterns:
+        for k, v in os.environ.items():
+            if k not in seen and fnmatch.fnmatch(k, pat):
+                seen.add(k)
+                matched.append((k, v))
+    return matched
+
+
+def run_vm_sandbox(
+    command: list[str],
+    project_root: Path,
+    config_path: Path,
+    image_override: str | None,
+    memory_override: str | None,
+    cpus_override: int | None,
+    persist_override: bool | None,
+    dry_run: bool,
+) -> None:
+    msb_bin = find_msb_bin()
+
+    cfg = load_config(config_path)
+    vm = {**DEFAULT_VM_CONFIG, **cfg.get("vm", {})}
+    image = image_override or str(vm["image"])
+    memory = memory_override or str(vm["memory"])
+    cpus = cpus_override if cpus_override is not None else int(vm["cpus"])
+    persist = persist_override if persist_override is not None else bool(vm.get("persist", False))
+    vm_name = project_vm_name(project_root)
+
+    use_base_snapshot = image == BASE_SNAPSHOT_NAME
+    if use_base_snapshot and not has_base_snapshot() and not dry_run:
+        info(f"{S.purple(BASE_SNAPSHOT_NAME)} snapshot not built yet — building once (takes ~15s)...")
+        cmd_vm_build([])
+
+    argv: list[str] = [
+        msb_bin,
+        "run",
+        "--name",
+        vm_name,
+        "--replace",
+        "--cpus",
+        str(cpus),
+        "--memory",
+        memory,
+        "--workdir",
+        "/workspace",
+        "--mount-dir",
+        f"{project_root}:/workspace",
+    ]
+    if use_base_snapshot:
+        argv.extend(["--from-snapshot", BASE_SNAPSHOT_NAME, "--external-mount-policy", "relaxed"])
+        # Live read-only bind-mount pure-text dotfiles configs so edits on the host
+        # take effect immediately inside `sb --vm` without rebuilding `sb-base`.
+        for host_p, guest_p, is_dir in host_vm_config_entries():
+            if host_p.exists():
+                flag = "--mount-dir" if is_dir else "--mount-file"
+                argv.extend([flag, f"{host_p.resolve()}:{guest_p}:ro"])
+
+    vol_path: Path | None = None
+    if persist:
+        if not dry_run:
+            vol_path = ensure_persist_volume(msb_bin, vm_name)
+        else:
+            vol_path = msb_volume_dir(vm_name)
+        argv.extend(["--mount-named", f"{vm_name}:/root"])
+
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        argv.append("--tty")
+
+    used_dests: set[str] = {"/workspace"}
+    extra_mounts_summary: list[str] = []
+
+    for mode, entries in (("rw", cfg["write"]), ("ro", cfg["read"])):
+        for entry in entries:
+            resolved = resolve_config_path(entry, project_root)
+            if not resolved.exists():
+                print(
+                    f"{S_ERR.amber('sb:')} skipping missing VM mount: {entry} ({resolved})",
+                    file=sys.stderr,
+                )
+                continue
+            dest = allocate_mount_dest(resolved, used_dests)
+            flag = "--mount-file" if resolved.is_file() else "--mount-dir"
+            spec = f"{resolved}:{dest}:ro" if mode == "ro" else f"{resolved}:{dest}"
+            argv.extend([flag, spec])
+            extra_mounts_summary.append(f"{entry} -> {dest} ({mode})")
+
+    # Forward terminal + SB_VM marker + configured env vars
+    vm_env: list[tuple[str, str]] = [("SB_VM", "1")]
+    if use_base_snapshot:
+        vm_env.extend([
+            ("LANG", "C.UTF-8"),
+            ("SHELL", "/usr/bin/zsh"),
+            ("STARSHIP_CONFIG", "/etc/sb/starship.toml"),
+            ("EZA_CONFIG_DIR", "/etc/sb/eza"),
+            ("EZA_ICON_SPACING", "2"),
+            ("BAT_THEME", "ansi"),
+            ("MISE_TRUSTED_CONFIG_PATHS", "/workspace"),
+        ])
+    if persist:
+        vm_env.append(("PATH", VM_PERSIST_PATH_ENV))
+        vm_env.append(("NPM_CONFIG_PREFIX", "/root/.local"))
+    for passthrough in ("TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "NO_COLOR"):
+        val = os.environ.get(passthrough)
+        if val:
+            vm_env.append((passthrough, val))
+    if not use_base_snapshot and os.environ.get("LANG"):
+        vm_env.append(("LANG", os.environ["LANG"]))
+    vm_env.extend(expand_host_env_patterns(cfg["env"]))
+    for k, v in vm_env:
+        argv.extend(["--env", f"{k}={v}"])
+
+    if not use_base_snapshot:
+        argv.append(image)
+    if command:
+        argv.append("--")
+        argv.extend(command)
+    elif use_base_snapshot:
+        argv.extend(["--", "/usr/bin/zsh"])
+
+    if dry_run:
+        print(" ".join(shlex.quote(a) for a in argv))
+        return
+
+    persist_tag = f", persist=/root ({vm_name})" if persist else ""
+    print(
+        f"{S.purple('󰆦 sb --vm')} {S.bold(image)} {S.dim(f'({cpus} vCPU, {memory}, /workspace{persist_tag})')}",
+        file=sys.stderr,
+    )
+    if persist and vol_path is not None:
+        print(f"  {S.dim('volume:')} {vol_path} {S.dim('(reset with `sb clean`)')}", file=sys.stderr)
+    for m in extra_mounts_summary:
+        print(f"  {S.dim('mount:')} {m}", file=sys.stderr)
+
+    if persist:
+        os.execvp(msb_bin, argv)
+
+    # Ephemeral VM run (no --persist): clean up the stopped sandbox record on exit
+    # so `msb list` stays tidy and `sb vm-build` is never blocked by stale sandboxes.
+    rc = 0
+    try:
+        rc = subprocess.call(argv)
+    except KeyboardInterrupt:
+        rc = 130
+    finally:
+        subprocess.run([msb_bin, "remove", vm_name], check=False, capture_output=True)
+    sys.exit(rc)
+
+
+# =============================================================================
+# Entrypoint
+# =============================================================================
+
+
+def print_help() -> None:
+    print(__doc__.strip())
+
+
+def main(argv: list[str]) -> None:
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print_help()
+        return
+
+    project_root, config_path = resolve_project_root(Path.cwd())
+
+    # Management subcommands (when first arg isn't a flag or `--`)
+    sub = argv[0]
+    if sub == "init":
+        cmd_init(project_root, config_path)
+        return
+    if sub == "add":
+        cmd_add(argv[1:], project_root, config_path)
+        return
+    if sub == "rm":
+        cmd_rm(argv[1:], project_root, config_path)
+        return
+    if sub == "env":
+        cmd_env(argv[1:], project_root, config_path)
+        return
+    if sub == "status":
+        cmd_status(project_root, config_path)
+        return
+    if sub == "clean":
+        cmd_clean(argv[1:], project_root)
+        return
+    if sub == "vm-build":
+        cmd_vm_build(argv[1:])
+        return
+    if sub == "edit":
+        cmd_edit(project_root, config_path)
+        return
+
+    # Parse run options up to the first non-option or `--`
+    use_vm = False
+    forced_profile: str | None = None
+    image_override: str | None = None
+    memory_override: str | None = None
+    cpus_override: int | None = None
+    persist_override: bool | None = None
+    dry_run = False
+
+    idx = 0
+    while idx < len(argv):
+        arg = argv[idx]
+        if arg == "--":
+            idx += 1
+            break
+        if arg == "--vm":
+            use_vm = True
+            idx += 1
+        elif arg == "--persist":
+            use_vm = True
+            persist_override = True
+            idx += 1
+        elif arg == "--no-persist":
+            use_vm = True
+            persist_override = False
+            idx += 1
+        elif arg == "--dry-run":
+            dry_run = True
+            idx += 1
+        elif arg == "--profile":
+            if idx + 1 >= len(argv):
+                die("--profile requires a value (agy|claude|codex|omp|none)")
+            forced_profile = argv[idx + 1]
+            idx += 2
+        elif arg == "--image":
+            if idx + 1 >= len(argv):
+                die("--image requires a value")
+            use_vm = True
+            image_override = argv[idx + 1]
+            idx += 2
+        elif arg == "--memory":
+            if idx + 1 >= len(argv):
+                die("--memory requires a value (e.g. 2G, 4096M)")
+            use_vm = True
+            memory_override = argv[idx + 1]
+            idx += 2
+        elif arg == "--cpus":
+            if idx + 1 >= len(argv):
+                die("--cpus requires an integer value")
+            use_vm = True
+            try:
+                cpus_override = int(argv[idx + 1])
+            except ValueError:
+                die(f"invalid --cpus value: {argv[idx + 1]}")
+            idx += 2
+        elif arg.startswith("-"):
+            die(f"unknown option: {arg} (use `--` before command flags)")
+        else:
+            break
+
+    command = argv[idx:]
+    if use_vm:
+        run_vm_sandbox(
+            command=command,
+            project_root=project_root,
+            config_path=config_path,
+            image_override=image_override,
+            memory_override=memory_override,
+            cpus_override=cpus_override,
+            persist_override=persist_override,
+            dry_run=dry_run,
+        )
+    else:
+        if not command:
+            die("missing command (e.g. `sb agy`, `sb zsh`, or `sb --vm`)")
+        run_local_sandbox(
+            command=command,
+            project_root=project_root,
+            config_path=config_path,
+            forced_profile=forced_profile,
+            dry_run=dry_run,
+        )
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -2306,6 +2306,10 @@ checksum = "sha256:9c4603f4662954a3fc8d8be5dca14eae2c6a3c26f6a2d25281c595789c202
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/librsvg-2.62.4-hc8ac265_0.conda"
 checksum = "sha256:3bd54de0136907782249a0d5797744ecac5bbd77026f5f2712dd62390c5c9f77"
 
+[conda-packages.macos-arm64."libsqlite-3.54.1-h34a968b_101"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libsqlite-3.54.1-h34a968b_101.conda"
+checksum = "sha256:c49adf700ad17332b938ac627845a3fdc70a0810660d3ec3814de25b156fbf60"
+
 [conda-packages.macos-arm64."libtiff-4.7.2-h2d8d499_3"]
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/libtiff-4.7.2-h2d8d499_3.conda"
 checksum = "sha256:85a81ab1c3b7b72629c4c14f2b48515db0a7c71f4574c3aec74001cdc2aa0e1e"
@@ -2337,6 +2341,10 @@ checksum = "sha256:a18fa5d5bac452401459f966cf0d872224e8080c4ff93c77e168d43ab42ef
 [conda-packages.macos-arm64."llvm-openmp-23.1.6-hdb3d66b_0"]
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/llvm-openmp-23.1.6-hdb3d66b_0.conda"
 checksum = "sha256:b777843f1ced814ea99adf79ece75947ef70ed1570e7c3bf5b5633133a496b9b"
+
+[conda-packages.macos-arm64."ncurses-6.6-he64c551_1"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/ncurses-6.6-he64c551_1.conda"
+checksum = "sha256:7024a48c8c0d0114ed4ab53c76bf9275d50e91ba7cea367a9aead638d3c29c68"
 
 [conda-packages.macos-arm64."openexr-3.5.5-h70601e3_1"]
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/openexr-3.5.5-h70601e3_1.conda"
@@ -2373,6 +2381,10 @@ checksum = "sha256:3f79452dbda3febaf7053486e4844fa945accf4d74eac4169e2c4d5dc5e4d
 [conda-packages.macos-arm64."rav1e-0.8.1-hee76137_2"]
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/rav1e-0.8.1-hee76137_2.conda"
 checksum = "sha256:e0e436deb51c0de1f93762a529f077a74d23b0e12e78c30a90b0f46f87fc2461"
+
+[conda-packages.macos-arm64."readline-8.3-h8b90a29_1"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/readline-8.3-h8b90a29_1.conda"
+checksum = "sha256:d6782b430e6dce4fe8c7ac118cd988d5a193eb4a7f60741edfaede58016b6110"
 
 [conda-packages.macos-arm64."svt-av1-4.3.0-h6111c0a_0"]
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/svt-av1-4.3.0-h6111c0a_0.conda"
@@ -3725,51 +3737,51 @@ url = "https://github.com/junegunn/fzf/releases/download/v0.75.0/fzf-0.75.0-wind
 url_api = "https://api.github.com/repos/junegunn/fzf/releases/assets/720590885"
 
 [[tools."github:can1357/oh-my-pi"]]
-version = "19.4.0"
+version = "19.4.1"
 backend = "github:can1357/oh-my-pi"
 specifiers = ["latest"]
 
 [tools."github:can1357/oh-my-pi"."platforms.linux-arm64"]
-checksum = "sha256:3a4a9be722fcec4831627c53afa1fc69ab18cbe8f3a98b1f3a8b5122425ddec4"
+checksum = "sha256:6bedfa2586156e7afdea5885c994b4f46e9b60369cb044c67d7bdca8e36af320"
 checksum_source = "mise-versions"
-url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-linux-arm64"
-url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/813006027"
+url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-linux-arm64"
+url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/818723947"
 
 [tools."github:can1357/oh-my-pi"."platforms.linux-arm64-musl"]
-checksum = "sha256:00197eca3f997f58a14b5f84865a4e9a59d333a06d9ad55e49bf7c4fddb4a450"
+checksum = "sha256:a3a4ae23a7db498a77bb7b473f99b229cf94d9ab8aaf369e66f2966e67419c36"
 checksum_source = "mise-versions"
-url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-linux-musl-arm64"
-url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/813006032"
+url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-linux-musl-arm64"
+url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/818723941"
 
 [tools."github:can1357/oh-my-pi"."platforms.linux-x64"]
-checksum = "sha256:2f1c455f5c29d349608971fbb0f2b188e94868924fd447ef5107ac43209463f5"
+checksum = "sha256:475506912c5973958ceafb8ccfb1a52ef0208a46eb37daf74b726d7faad0a9cc"
 checksum_source = "mise-versions"
-url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-linux-x64"
-url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/813006024"
+url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-linux-x64"
+url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/818723944"
 
 [tools."github:can1357/oh-my-pi"."platforms.linux-x64-musl"]
-checksum = "sha256:280d96afec3d2efedcc573ea112018bfb070a4d9cc608e7db1f401eec15168ac"
+checksum = "sha256:c2f4141f056bbfd71d32611c1e3ac86200fc431636a689aec6288f2a991e4d47"
 checksum_source = "mise-versions"
-url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-linux-musl-x64"
-url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/813006020"
+url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-linux-musl-x64"
+url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/818723946"
 
 [tools."github:can1357/oh-my-pi"."platforms.macos-arm64"]
-checksum = "sha256:67b2cce774bd353c4d402a6ea1710ca3050603feeec60c2ac54ad453514bea62"
+checksum = "sha256:c8539978d3e7d82889252b170f1605b2ad1003315690a8c3568d1337958a1413"
 checksum_source = "mise-versions"
-url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-darwin-arm64"
-url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/813006025"
+url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-darwin-arm64"
+url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/818723942"
 
 [tools."github:can1357/oh-my-pi"."platforms.macos-x64"]
-checksum = "sha256:90ae7c792429986fa153ecaa77549f89585862d27cf33c2feb3f63b0d58a0be6"
+checksum = "sha256:b65c683a646088b3697905fd65ebc0175b4ec662b6e35b88518a45bfe2177e92"
 checksum_source = "mise-versions"
-url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-darwin-x64"
-url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/813006045"
+url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-darwin-x64"
+url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/818723937"
 
 [tools."github:can1357/oh-my-pi"."platforms.windows-x64"]
-checksum = "sha256:844fab3ddbb4666d7a4b69d778f4bc7f268267102738ee2030561561815ac23f"
+checksum = "sha256:c54735e7c3bfbf6c2c01ffa6a0b3dd41a533b01484b0043a8976e40d98e62fdc"
 checksum_source = "mise-versions"
-url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-windows-x64.exe"
-url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/813006019"
+url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-windows-x64.exe"
+url_api = "https://api.github.com/repos/can1357/oh-my-pi/releases/assets/818723936"
 
 [[tools.imagemagick]]
 version = "7.1.2_31"
@@ -4705,6 +4717,47 @@ checksum = "sha256:4a3dc851b3b31e7b75a23f645d1ba4a2137579a55f5fa4edbb17a3e2a6254
 checksum_source = "mise-versions"
 url = "https://github.com/LuaLS/lua-language-server/releases/download/3.19.2/lua-language-server-3.19.2-win32-x64.zip"
 url_api = "https://api.github.com/repos/LuaLS/lua-language-server/releases/assets/635856461"
+
+[[tools.microsandbox]]
+version = "0.8.4"
+backend = "aqua:superradcompany/microsandbox"
+specifiers = ["latest"]
+unsupported_platforms = ["macos-x64"]
+
+[tools.microsandbox."platforms.linux-arm64"]
+checksum = "sha256:f5fde4a34c49e47aa4261787aab103fcb091023eec2c8992afb1bf8f36918472"
+checksum_source = "mise-versions"
+url = "https://github.com/superradcompany/microsandbox/releases/download/v0.8.4/microsandbox-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/assets/812979495"
+
+[tools.microsandbox."platforms.linux-arm64-musl"]
+checksum = "sha256:f5fde4a34c49e47aa4261787aab103fcb091023eec2c8992afb1bf8f36918472"
+checksum_source = "mise-versions"
+url = "https://github.com/superradcompany/microsandbox/releases/download/v0.8.4/microsandbox-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/assets/812979495"
+
+[tools.microsandbox."platforms.linux-x64"]
+checksum = "sha256:1061fdaff3012ce365ba9bbaf2efeb065d2f0eb9666e4e91253412f9b18533c0"
+checksum_source = "mise-versions"
+url = "https://github.com/superradcompany/microsandbox/releases/download/v0.8.4/microsandbox-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/assets/812979496"
+
+[tools.microsandbox."platforms.linux-x64-musl"]
+checksum = "sha256:1061fdaff3012ce365ba9bbaf2efeb065d2f0eb9666e4e91253412f9b18533c0"
+checksum_source = "mise-versions"
+url = "https://github.com/superradcompany/microsandbox/releases/download/v0.8.4/microsandbox-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/assets/812979496"
+
+[tools.microsandbox."platforms.macos-arm64"]
+checksum = "sha256:2fb3b4ef8f7b5564f9558f2e93a647f3aee23ed20eb63558717bd0509ee8f569"
+url = "https://github.com/superradcompany/microsandbox/releases/download/v0.8.4/microsandbox-darwin-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/assets/812979261"
+
+[tools.microsandbox."platforms.windows-x64"]
+checksum = "sha256:96acdfb649e0ded0d0bef100e458fe18932debd34c290246a8598fa2a12ccdf8"
+checksum_source = "mise-versions"
+url = "https://github.com/superradcompany/microsandbox/releases/download/v0.8.4/microsandbox-windows-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/assets/812979583"
 
 [[tools.neovim]]
 version = "0.12.6"

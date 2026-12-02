@@ -2,11 +2,19 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
 # Custom prompt format (pure ANSI 0-15 so prompt adapts live to `dusk-distilled` & `dusk-dawn`)
-format = """[ 󰉋 ](fg:bright-white bg:black)$directory$python$nodejs$aws$line_break $character"""
+format = """${env_var.SB_LOCAL}${env_var.SB_VM}[ 󰉋 ](fg:bright-white bg:black)$directory$mise$python$nodejs$bun$rust$golang$java$nim$aws$line_break $character"""
 right_format = """$status $cmd_duration $git_branch$git_status"""
 
 # Inserts a blank line between shell prompts
 add_newline = true
+
+[env_var.SB_LOCAL]
+symbol = "󰒃"
+format = "[ $symbol ](fg:bright-yellow bg:black)"
+
+[env_var.SB_VM]
+symbol = "󰆦"
+format = "[ $symbol ](fg:magenta bg:black)"
 
 [directory]
 truncation_length = 1
@@ -22,14 +30,40 @@ vimcmd_symbol = "[❮](bright-white)"
 [package]
 disabled = true
 
+[mise]
+disabled = false
+healthy_symbol = ""
+unhealthy_symbol = "mise!"
+format = '([ 󰨓 ](bright-black)[$health](red italic))'
+
 [python]
 format = '[ 󰨓 ](bright-black)[python ${version}](yellow italic)[ (\($virtualenv\) )](yellow italic)'
 version_format = "${raw}"
 
 [nodejs]
 format = '[ 󰨓 ](bright-black)[node ${version}](yellow italic)'
-detect_files = ["package-lock.json", "yarn.lock", "bun.lock"]
+detect_files = ["package-lock.json", "yarn.lock"]
 detect_folders = ["node_modules"]
+version_format = "${raw}"
+
+[bun]
+format = '([ 󰨓 ](bright-black)[bun ${version}](yellow italic))'
+version_format = "${raw}"
+
+[rust]
+format = '([ 󰨓 ](bright-black)[rust ${version}](yellow italic))'
+version_format = "${raw}"
+
+[golang]
+format = '([ 󰨓 ](bright-black)[go ${version}](yellow italic))'
+version_format = "${raw}"
+
+[java]
+format = '([ 󰨓 ](bright-black)[java ${version}](yellow italic))'
+version_format = "${raw}"
+
+[nim]
+format = '([ 󰨓 ](bright-black)[nim ${version}](yellow italic))'
 version_format = "${raw}"
 
 # right prompt uses left space padding

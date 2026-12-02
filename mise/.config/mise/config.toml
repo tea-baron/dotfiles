@@ -38,11 +38,12 @@ bottom = "latest"
 jq = "latest"
 sqlite = "latest"
 
-# Coding agents
+# Coding agents & sandboxing
 agy = "latest"
 claude-code = "latest"
 codex = "latest"
 "github:can1357/oh-my-pi" = "latest"
+microsandbox = "latest"
 
 # Default runtimes (override per-project with local `mise.toml`)
 python = "3.15"

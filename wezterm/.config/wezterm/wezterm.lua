@@ -99,5 +99,20 @@ smart_splits.apply_to_config(config, {
     },
 })
 
+-- Zero-socket OSC 1337 bridge so Neovim inside isolated VMs (`sb --vm`) or SSH
+-- can cross outer split edges into host WezTerm panes without `wezterm cli`.
+wezterm.on("user-var-changed", function(window, pane, name, value)
+    if name == "SMART_SPLITS_NAV" then
+        local dir = value:match("^(%a+)")
+        if dir == "Left" or dir == "Right" or dir == "Up" or dir == "Down" then
+            window:perform_action(wezterm.action.ActivatePaneDirection(dir), pane)
+        end
+    elseif name == "SMART_SPLITS_RESIZE" then
+        local dir, amount = value:match("^(%a+):(%d+)")
+        if (dir == "Left" or dir == "Right" or dir == "Up" or dir == "Down") and amount then
+            window:perform_action(wezterm.action.AdjustPaneSize({ dir, tonumber(amount) }), pane)
+        end
+    end
+end)
 
 return config

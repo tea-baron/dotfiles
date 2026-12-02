@@ -139,3 +139,8 @@ chpwd() { ls }
 if [[ -f "$HOME/.zshrc.local" ]]; then
     source "$HOME/.zshrc.local"
 fi
+
+# Keep sandboxed shell history ephemeral in /tmp instead of locking ~/.zsh_history
+if [[ -n "${SB_HISTFILE:-}" ]]; then
+    HISTFILE="$SB_HISTFILE"
+fi
