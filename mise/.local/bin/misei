@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""Initialize, compose, sync, add to, or remove templates from a project ./mise.toml.
+
+Usage:
+  misei                            Interactive fuzzy picker (syncs if ./mise.toml exists)
+  misei -l | --list                Print colored list of templates & tools
+  misei <t1> [t2 ...]              Create ./mise.toml from one or more templates
+  misei -a | --add [t1 ...]        Merge template(s) into existing ./mise.toml
+  misei -r | --remove [t1 ...]     Remove template(s) from existing ./mise.toml
+  misei -f | --force <t1> [...]    Overwrite an existing ./mise.toml
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+TEMPLATES_DIR = Path(os.environ.get("MISE_TEMPLATES_DIR", Path.home() / ".config/mise/templates"))
+TARGET_FILE = Path.cwd() / "mise.toml"
+EMPTY_SENTINEL = "__MISEI_EMPTY__"
+
+
+class Style:
+    def __init__(self, enabled: bool) -> None:
+        self.on = enabled
+
+    def wrap(self, code: str, text: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if self.on else text
+
+    def bold(self, s: str) -> str:
+        return self.wrap("1", s)
+
+    def dim(self, s: str) -> str:
+        return self.wrap("90", s)
+
+    def accent(self, s: str) -> str:
+        return self.wrap("93", s)  # Snacks steel-blue (slot 11)
+
+    def amber(self, s: str) -> str:
+        return self.wrap("33", s)
+
+    def green(self, s: str) -> str:
+        return self.wrap("32", s)
+
+    def purple(self, s: str) -> str:
+        return self.wrap("35", s)
+
+    def red(self, s: str) -> str:
+        return self.wrap("31", s)
+
+
+USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+S = Style(USE_COLOR)
+S_ERR = Style(sys.stderr.isatty() and not os.environ.get("NO_COLOR"))
+
+
+def template_description(path: Path) -> str:
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                desc = stripped.lstrip("#").strip()
+                if desc:
+                    return desc
+            elif stripped:
+                break
+    except OSError:
+        pass
+    return ""
+
+
+def template_tools_summary(path: Path) -> str:
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        tools = list(data.get("tools", {}).keys())
+        return ", ".join(tools)
+    except (OSError, tomllib.TOMLDecodeError):
+        return ""
+
+
+def load_all_templates() -> list[Path]:
+    return sorted(TEMPLATES_DIR.glob("*.toml"))
+
+
+def load_toml(path: Path) -> dict[str, Any]:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def template_matches_config(tpl_data: dict[str, Any], cfg_data: dict[str, Any]) -> bool:
+    tpl_tools = tpl_data.get("tools", {})
+    cfg_tools = cfg_data.get("tools", {})
+    if not tpl_tools:
+        return False
+    for tool, tpl_ver in tpl_tools.items():
+        if tool not in cfg_tools:
+            return False
+        # Distinguish templates sharing a tool key with different major/distro versions (e.g. zulu-17 vs zulu-21)
+        if tool == "java" and str(cfg_tools[tool]) != str(tpl_ver):
+            return False
+    return True
+
+
+def detect_active_templates(templates: list[Path], cfg_data: dict[str, Any]) -> list[str]:
+    active: list[str] = []
+    for t in templates:
+        try:
+            if template_matches_config(load_toml(t), cfg_data):
+                active.append(t.stem)
+        except (OSError, tomllib.TOMLDecodeError):
+            pass
+    return active
+
+
+def list_templates() -> int:
+    templates = load_all_templates()
+    print(f"{S.bold('misei')} {S.dim('— compose project mise.toml from templates')}")
+    print(
+        f"  {S.amber('misei')}                       {S.dim('interactive picker (syncs active templates if ./mise.toml exists)')}\n"
+        f"  {S.amber('misei')} {S.accent('<t1> [t2 ...]')}         {S.dim('create ./mise.toml (chain templates)')}\n"
+        f"  {S.amber('misei --add')} {S.accent('[t1 ...]')}        {S.dim('merge template(s) into ./mise.toml')}\n"
+        f"  {S.amber('misei --remove')} {S.accent('[t1 ...]')}     {S.dim('remove template(s) from ./mise.toml')}\n"
+    )
+    if not templates:
+        print(S.dim(f"No templates found in {TEMPLATES_DIR}"))
+        return 0
+
+    name_w = max(len(t.stem) for t in templates) + 2
+    tools_list = [template_tools_summary(t) for t in templates]
+    tools_w = max((len(x) for x in tools_list), default=6) + 2
+
+    print(
+        f"  {S.purple('Template'.ljust(name_w))}"
+        f"{S.purple('Tools'.ljust(tools_w))}"
+        f"{S.purple('Description')}"
+    )
+    for t, tools_str in zip(templates, tools_list):
+        desc = template_description(t)
+        name_col = S.accent(f"{t.stem:<{name_w}}")
+        tools_col = S.green(f"{tools_str:<{tools_w}}")
+        print(f"  {name_col}{tools_col}{S.dim(desc)}")
+    return 0
+
+
+def pick_templates_fzf(mode: str, preselected: list[str] | None = None) -> list[str] | None:
+    """Return list of selected template names, or None if cancelled (Esc / Ctrl-C)."""
+    if not shutil.which("fzf"):
+        list_templates()
+        return None
+
+    templates = load_all_templates()
+    if not templates:
+        print(S_ERR.red(f"✗ No templates found in {TEMPLATES_DIR}"), file=sys.stderr)
+        return None
+
+    preselect_set = set(preselected or [])
+    if mode == "remove" and preselect_set:
+        templates = [t for t in templates if t.stem in preselect_set]
+
+    name_w = max(len(t.stem) for t in templates) + 2
+    tools_list = [template_tools_summary(t) for t in templates]
+    tools_w = max((len(x) for x in tools_list), default=6) + 2
+
+    ansi = Style(True)
+    rows: list[str] = []
+    preselect_positions: list[int] = []
+    for idx, (t, tools_str) in enumerate(zip(templates, tools_list), start=1):
+        desc = template_description(t)
+        rows.append(f"{ansi.accent(f'{t.stem:<{name_w}}')}{ansi.green(f'{tools_str:<{tools_w}}')}{ansi.dim(desc)}")
+        if mode == "sync" and t.stem in preselect_set:
+            preselect_positions.append(idx)
+
+    if mode == "sync":
+        prompt = "misei > "
+        list_label = " Tab: toggle active · Enter: apply changes · Esc: cancel "
+    elif mode == "remove":
+        prompt = "remove > "
+        list_label = " Tab: multi-select · Enter: remove · Esc: cancel "
+    elif mode == "add":
+        prompt = "add > "
+        list_label = " Tab: multi-select · Enter: merge into ./mise.toml · Esc: cancel "
+    else:
+        prompt = "misei > "
+        list_label = " Tab: multi-select · Enter: create ./mise.toml · Esc: cancel "
+
+    preview_cmd = (
+        f"bat --color=always --style=plain -l toml {TEMPLATES_DIR}/{{1}}.toml 2>/dev/null "
+        f"|| cat {TEMPLATES_DIR}/{{1}}.toml"
+    )
+
+    cmd = [
+        "fzf",
+        "--ansi",
+        "--multi",
+        "--height=75%",
+        "--layout=reverse",
+        "--info=inline-right",
+        "--input-border=sharp",
+        "--list-border=sharp",
+        "--list-label", list_label,
+        "--list-label-pos=2",
+        "--pointer=○ ",
+        "--marker=⏺ ",
+        "--prompt", prompt,
+        "--preview", preview_cmd,
+        "--preview-window", "down,42%,wrap,border-sharp",
+        "--preview-label", " preview ",
+        "--preview-label-pos=2",
+    ]
+
+    if mode == "sync":
+        if preselect_positions:
+            actions = "+".join(f"pos({p})+select" for p in preselect_positions) + "+pos(1)"
+            cmd.extend(["--bind", f"load:{actions}"])
+        # Allow deselecting every item cleanly (instead of fzf returning the cursor line)
+        cmd.extend([
+            "--bind",
+            f"enter:transform:if [ $FZF_SELECT_COUNT -eq 0 ]; then echo 'become(printf \"{EMPTY_SENTINEL}\\n\")'; else echo 'accept'; fi",
+        ])
+
+    env = os.environ.copy()
+    env["FZF_DEFAULT_OPTS"] = (
+        "--color=16 "
+        "--color bg:-1,fg:-1,hl:3,bg+:0,fg+:-1,hl+:3,pointer:1,marker:2,info:4,border:8,label:8,gutter:-1"
+    )
+    proc = subprocess.run(cmd, input="\n".join(rows), text=True, stdout=subprocess.PIPE, env=env)
+    if proc.returncode != 0:
+        return None
+    out_lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    if out_lines == [EMPTY_SENTINEL]:
+        return []
+    return [line.split()[0] for line in out_lines]
+
+
+def deep_merge(dst: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
+    for key, val in src.items():
+        if key in dst:
+            existing = dst[key]
+            if isinstance(existing, dict) and isinstance(val, dict):
+                deep_merge(existing, val)
+            elif isinstance(existing, list) and isinstance(val, list):
+                merged = list(existing)
+                for item in val:
+                    if item not in merged:
+                        merged.append(item)
+                dst[key] = merged
+            else:
+                dst[key] = val
+        else:
+            dst[key] = val
+    return dst
+
+
+def deep_remove(dst: dict[str, Any], src: dict[str, Any]) -> None:
+    for key, val in src.items():
+        if key not in dst:
+            continue
+        existing = dst[key]
+        if isinstance(existing, dict) and isinstance(val, dict):
+            deep_remove(existing, val)
+            if not existing:
+                del dst[key]
+        elif isinstance(existing, list) and isinstance(val, list):
+            remaining = [item for item in existing if item not in val]
+            if remaining:
+                dst[key] = remaining
+            else:
+                del dst[key]
+        else:
+            del dst[key]
+
+
+def restore_shared_entries(dst: dict[str, Any], kept_names: list[str]) -> None:
+    """Re-ensure shared list/env entries (e.g. `./node_modules/.bin`) needed by still-active templates."""
+    for name in kept_names:
+        p = TEMPLATES_DIR / f"{name}.toml"
+        if not p.is_file():
+            continue
+        tpl_env = load_toml(p).get("env", {})
+        if tpl_env:
+            deep_merge(dst.setdefault("env", {}), tpl_env)
+
+
+def format_key(k: str) -> str:
+    if k and all(c.isalnum() or c in "_-" for c in k):
+        return k
+    return json.dumps(k)
+
+
+def format_value(val: Any) -> str:
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, (int, float)):
+        return str(val)
+    if isinstance(val, str):
+        if "\n" in val:
+            escaped = val.replace('"""', '\\"\\"\\"')
+            return f'"""\n{escaped}"""'
+        return json.dumps(val)
+    if isinstance(val, list):
+        if not val:
+            return "[]"
+        if len(val) <= 2 and all(isinstance(x, str) and len(x) < 36 and "\n" not in x for x in val):
+            return "[" + ", ".join(format_value(x) for x in val) + "]"
+        inner = "\n".join(f"  {format_value(x)}," for x in val)
+        return f"[\n{inner}\n]"
+    if isinstance(val, dict):
+        items = ", ".join(f"{format_key(k)} = {format_value(v)}" for k, v in val.items())
+        return "{ " + items + " }"
+    return json.dumps(str(val))
+
+
+def emit_dotted_env(lines: list[str], prefix: str, obj: dict[str, Any]) -> None:
+    for k, v in obj.items():
+        full = f"{prefix}.{format_key(k)}" if prefix else format_key(k)
+        if isinstance(v, dict) and v and all(not isinstance(sv, dict) for sv in v.values()):
+            lines.append(f"{full} = {format_value(v)}")
+        elif isinstance(v, dict):
+            emit_dotted_env(lines, full, v)
+        else:
+            lines.append(f"{full} = {format_value(v)}")
+
+
+def dump_toml(data: dict[str, Any], header: str) -> str:
+    lines: list[str] = [header, ""]
+    preferred = ["settings", "tools", "env", "tasks"]
+    ordered_sections = [s for s in preferred if s in data] + [s for s in data if s not in preferred]
+
+    for section in ordered_sections:
+        val = data[section]
+        if not isinstance(val, dict):
+            lines.append(f"{format_key(section)} = {format_value(val)}")
+            continue
+
+        if section == "tasks":
+            for task_name, task_spec in val.items():
+                if isinstance(task_spec, dict):
+                    lines.append(f"[tasks.{format_key(task_name)}]")
+                    for tk, tv in task_spec.items():
+                        lines.append(f"{format_key(tk)} = {format_value(tv)}")
+                    lines.append("")
+                else:
+                    lines.append("[tasks]")
+                    lines.append(f"{format_key(task_name)} = {format_value(task_spec)}")
+                    lines.append("")
+            continue
+
+        lines.append(f"[{format_key(section)}]")
+        if section == "env":
+            for k, v in val.items():
+                if k == "_" and isinstance(v, dict):
+                    emit_dotted_env(lines, "_", v)
+                else:
+                    lines.append(f"{format_key(k)} = {format_value(v)}")
+        else:
+            for k, v in val.items():
+                lines.append(f"{format_key(k)} = {format_value(v)}")
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def resolve_templates(names: list[str]) -> list[Path] | None:
+    paths: list[Path] = []
+    for name in names:
+        p = TEMPLATES_DIR / f"{name}.toml"
+        if not p.is_file():
+            print(S_ERR.red(f"✗ Template '{name}' not found in {TEMPLATES_DIR}"), file=sys.stderr)
+            print(S_ERR.dim("  Run `misei --list` to see available templates."), file=sys.stderr)
+            return None
+        paths.append(p)
+    return paths
+
+
+def apply_sync(initially_active: list[str], selected: list[str]) -> int:
+    init_set = set(initially_active)
+    sel_set = set(selected)
+    to_add = [n for n in selected if n not in init_set]
+    to_remove = [n for n in initially_active if n not in sel_set]
+    kept = [n for n in initially_active if n in sel_set]
+
+    if not to_add and not to_remove:
+        print(S.dim("No changes to ./mise.toml."))
+        return 0
+
+    data = load_toml(TARGET_FILE)
+    for name in to_remove:
+        deep_remove(data, load_toml(TEMPLATES_DIR / f"{name}.toml"))
+    if to_remove and kept:
+        restore_shared_entries(data, kept)
+    for name in to_add:
+        deep_merge(data, load_toml(TEMPLATES_DIR / f"{name}.toml"))
+
+    parts: list[str] = []
+    if to_add:
+        parts.append(f"+{','.join(to_add)}")
+    if to_remove:
+        parts.append(f"-{','.join(to_remove)}")
+    header = f"# Updated with: misei ({' '.join(parts)})"
+    TARGET_FILE.write_text(dump_toml(data, header), encoding="utf-8")
+
+    summary_parts: list[str] = []
+    if to_add:
+        summary_parts.append(f"added {S.green(', '.join(to_add))}")
+    if to_remove:
+        summary_parts.append(f"removed {S.amber(', '.join(to_remove))}")
+    print(f"{S.green('✓')} Updated {S.bold('./mise.toml')}: {' · '.join(summary_parts)}")
+    next_steps = ["mise trust"]
+    if to_add:
+        next_steps.append("mise install")
+    if to_remove:
+        next_steps.append("mise prune")
+    print(S.dim(f"  Next: {' && '.join(next_steps)}"))
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if argv and argv[0] in ("-l", "--list", "-h", "--help"):
+        return list_templates()
+
+    mode = "create"
+    force = False
+    names: list[str] = []
+
+    for arg in argv:
+        if arg in ("-a", "--add"):
+            mode = "add"
+        elif arg in ("-r", "--remove"):
+            mode = "remove"
+        elif arg in ("-f", "--force"):
+            force = True
+        elif arg.startswith("-"):
+            print(S_ERR.red(f"✗ Unknown option '{arg}'"), file=sys.stderr)
+            return 1
+        else:
+            names.append(arg)
+
+    # Interactive fzf picker when invoked with no template names on a TTY
+    if not names:
+        if not sys.stdin.isatty() or not sys.stdout.isatty():
+            return list_templates()
+
+        if mode == "create" and TARGET_FILE.exists() and not force:
+            # Stateful checklist sync mode: pre-select active templates, apply adds & removes on Enter
+            cfg = load_toml(TARGET_FILE)
+            active = detect_active_templates(load_all_templates(), cfg)
+            picked = pick_templates_fzf("sync", preselected=active)
+            if picked is None:
+                return 0
+            return apply_sync(active, picked)
+
+        if mode == "remove":
+            if not TARGET_FILE.exists():
+                print(S_ERR.red("✗ No ./mise.toml in current directory to remove from."), file=sys.stderr)
+                return 1
+            active = detect_active_templates(load_all_templates(), load_toml(TARGET_FILE))
+            picked = pick_templates_fzf("remove", preselected=active)
+            if not picked:
+                return 0
+            names = picked
+        else:
+            picked = pick_templates_fzf(mode)
+            if not picked:
+                return 0
+            names = picked
+
+    paths = resolve_templates(names)
+    if paths is None:
+        return 1
+
+    if mode == "remove":
+        if not TARGET_FILE.exists():
+            print(S_ERR.red("✗ No ./mise.toml in current directory to remove from."), file=sys.stderr)
+            return 1
+        data = load_toml(TARGET_FILE)
+        all_active = detect_active_templates(load_all_templates(), data)
+        kept = [n for n in all_active if n not in set(names)]
+        for p in paths:
+            deep_remove(data, load_toml(p))
+        if kept:
+            restore_shared_entries(data, kept)
+        header = f"# Updated with: misei --remove {' '.join(names)}"
+        TARGET_FILE.write_text(dump_toml(data, header), encoding="utf-8")
+        print(f"{S.green('✓')} Removed {S.accent(', '.join(names))} from {S.bold('./mise.toml')}")
+        print(S.dim("  Next: mise trust && mise prune"))
+        return 0
+
+    if mode == "add":
+        if not TARGET_FILE.exists():
+            print(S_ERR.red("✗ No ./mise.toml in current directory (omit --add to create it)."), file=sys.stderr)
+            return 1
+        merged = load_toml(TARGET_FILE)
+        for p in paths:
+            deep_merge(merged, load_toml(p))
+        header = f"# Updated with: misei --add {' '.join(names)}"
+        TARGET_FILE.write_text(dump_toml(merged, header), encoding="utf-8")
+        print(f"{S.green('✓')} Merged {S.accent(', '.join(names))} into {S.bold('./mise.toml')}")
+        print(S.dim("  Next: mise trust && mise install"))
+        return 0
+
+    if TARGET_FILE.exists() and not force:
+        print(
+            S_ERR.red(f"✗ ./mise.toml already exists in {Path.cwd()} ")
+            + S_ERR.dim("(run `misei` to sync interactively, or use --add / --remove / --force)"),
+            file=sys.stderr,
+        )
+        return 1
+
+    if len(paths) == 1:
+        shutil.copyfile(paths[0], TARGET_FILE)
+        print(f"{S.green('✓')} Created {S.bold('./mise.toml')} from {S.accent(names[0])}")
+    else:
+        merged = {}
+        for p in paths:
+            deep_merge(merged, load_toml(p))
+        header = f"# Composed with: misei {' '.join(names)}"
+        TARGET_FILE.write_text(dump_toml(merged, header), encoding="utf-8")
+        print(f"{S.green('✓')} Created {S.bold('./mise.toml')} from {S.accent(', '.join(names))}")
+
+    print(S.dim("  Next: mise trust && mise install"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

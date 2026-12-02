@@ -1,0 +1,5 @@
+# Go toolchain (latest)
+# Copy into a repo with: misei go
+
+[tools]
+go = "latest"

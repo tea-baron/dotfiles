@@ -1,0 +1,8 @@
+# Rust toolchain (latest) with ~/.cargo/bin on PATH
+# Copy into a repo with: misei rust
+
+[tools]
+rust = "latest"
+
+[env]
+_.path = ["{{env.HOME}}/.cargo/bin"]

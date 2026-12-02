@@ -1,11 +1,15 @@
-# Project template: JVM / Kotlin / Mobile (scoped JAVA_HOME)
-# Copy into a repo with: mise-init mobile
+# Android / JVM mobile dev (Zulu Java 17 + scoped ANDROID_HOME & SDK tools)
+# Copy into a repo with: misei mobile
 
 [tools]
 java = "zulu-17"
 # gradle = "latest"
-# ruby = "3.3"
 
 [env]
 # mise automatically exports JAVA_HOME for the selected java version above.
+ANDROID_HOME = "{{env.HOME}}/Library/Android/sdk"
+_.path = [
+  "{{env.HOME}}/Library/Android/sdk/emulator",
+  "{{env.HOME}}/Library/Android/sdk/platform-tools",
+]
 # _.file = ".env"

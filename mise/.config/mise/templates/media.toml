@@ -1,0 +1,5 @@
+# FFmpeg media processing & probing (conda-forge prebuilt binary)
+# Copy into a repo with: misei media
+
+[tools]
+ffmpeg = "latest"

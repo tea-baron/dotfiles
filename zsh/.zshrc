@@ -1,31 +1,26 @@
 # User scripts and mise live in ~/.local/bin
 export PATH="$HOME/.local/bin:$PATH"
+export EDITOR="nvim"
 
-# Activate mise early so CLI tools (fzf, starship, neovim, etc.) are on PATH
+# Activate mise early (provides all CLI tools, runtimes, and tool env vars)
 if command -v mise >/dev/null 2>&1; then
     eval "$(mise activate zsh)"
 fi
 
 # --------------------------------------------------------------------------------
-# Plugins
+# Plugins & Prompt
 # --------------------------------------------------------------------------------
 if [[ -f "$HOME/.antidote/antidote.zsh" ]]; then
     source "$HOME/.antidote/antidote.zsh"
-    # Actual plugins are found in .zsh_plugins.txt, this will initialize them.
     antidote load
 fi
 
-# --------------------------------------------------------------------------------
-# Plugin Settings
-# --------------------------------------------------------------------------------
-# Set up fzf key bindings and fuzzy completion.
 if command -v fzf >/dev/null 2>&1; then
     source <(fzf --zsh)
 fi
 
-# Initialize starship prompt once per shell process (using a non-exported shell variable
-# so nested shells like Neovim :terminal still init starship, while repeated
-# `source ~/.zshrc` never recursively wraps `starship_zle-keymap-select-wrapped`).
+# Init starship once per shell process (non-exported guard lets nested shells like
+# Neovim :terminal initialize starship while preventing recursive `source ~/.zshrc`).
 if command -v starship >/dev/null 2>&1 && [[ -z "${_STARSHIP_INIT_DONE:-}" ]]; then
     _STARSHIP_INIT_DONE=1
     eval "$(starship init zsh)"
@@ -34,68 +29,9 @@ fi
 # --------------------------------------------------------------------------------
 # Aliases
 # --------------------------------------------------------------------------------
-# Snacks Explorer style `ls` wrapper around `eza`:
-# Keeps folder icons colored (ANSI slot 11 -> steel-blue) and resets folder names to Default ink.
-unalias ls 2>/dev/null
-function ls() {
-    if ! command -v eza >/dev/null 2>&1; then
-        command ls "$@"
-        return
-    fi
-
-    if [[ ! -t 1 ]]; then
-        command eza --icons=never --color=never "$@"
-        return
-    fi
-
-    local -a layout_args=(--grid)
-    local -a eza_args=()
-    local seen_ddash=0
-    local arg
-    for arg in "$@"; do
-        if (( seen_ddash )); then
-            eza_args+=("$arg")
-            continue
-        fi
-        case "$arg" in
-            --)
-                seen_ddash=1
-                eza_args+=("$arg")
-                continue
-                ;;
-            --depth)
-                eza_args+=(--level)
-                continue
-                ;;
-            --depth=*)
-                eza_args+=("--level=${arg#--depth=}")
-                continue
-                ;;
-        esac
-        eza_args+=("$arg")
-        case "$arg" in
-            --long|--tree|--oneline|--grid|--across)
-                layout_args=()
-                ;;
-            --*) ;;
-            -*[lT1Gx]*)
-                layout_args=()
-                ;;
-        esac
-    done
-
-    command eza \
-        --icons=always \
-        --color=always \
-        --time-style=relative \
-        --sort=modified \
-        --reverse \
-        --width="${COLUMNS:-80}" \
-        "${layout_args[@]}" \
-        "${eza_args[@]}" \
-        | perl -CSD -pe 's/\e\[93m[^\x00-\x7f]\S*\s+\K/\e[39m/g'
-    return $pipestatus[1]
-}
+(( $+functions[ls] )) && unfunction ls
+(( $+functions[misei] )) && unfunction misei
+alias ls="eza-snacks"
 alias la="ls -a"
 alias ll="ls -la"
 alias lt="ls --tree"
@@ -113,72 +49,25 @@ alias top="btm"
 alias htop="btm"
 
 # --------------------------------------------------------------------------------
-# Exports
+# FZF
 # --------------------------------------------------------------------------------
-# Distilled ANSI 0-15 `LS_COLORS` matching `dusk-distilled` & `dusk-dawn`:
-# Directories use slot 11 (`93` -> Snacks steel-blue);
-# regular files stay plain fg (Nerd Font icons identify file types).
-# Executables are green, symlinks teal, secrets crimson, and lock/db artifacts grey.
-_build_ls_colors() {
-    local dir="93"
-    local exec="32"
-    local link="36"
-    local secret="31"
-    local muted="90"
-
-    local entries=(
-        "ow=0" "tw=0"
-        "di=$dir" "ex=$exec" "ln=$link"
-        "*.env=$secret" "*.p8=$secret" "*.pem=$secret" "*.key=$secret"
-        "*.lock=$muted" "package-lock.json=$muted" "Pipfile.lock=$muted"
-        "*.sqlite=$muted" "*.sqlite-wal=$muted" "*.sqlite-shm=$muted" "*.db=$muted"
-    )
-    print -r -- "${(j.:.)entries}"
-}
-export LS_COLORS="$(_build_ls_colors)"
-unset -f _build_ls_colors
-export EDITOR="nvim"
-export BAT_THEME="ansi"
-export EZA_CONFIG_DIR="$HOME/.config/eza"
-export EZA_ICON_SPACING=2
-export WEZTERM_CONFIG_FILE="$HOME/.config/wezterm/wezterm.lua"
-
-if [[ -d "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home" ]]; then
-    export JAVA_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
-fi
-
-# Tree preview for fzf (ignores noisy build/cache folders)
-export FZF_EZA_IGNORES=".venv|__pycache__|*.pyc|*.cpython*|.vscode|.pytest_cache|.git"
-export FZF_EZA_PREVIEW="eza --color=always --icons=always --all --tree --level=3 --ignore-glob '$FZF_EZA_IGNORES'"
-
-export FZF_LIST_DIRECTORIES="fd --type d --hidden --exclude .git"
-export FZF_LIST_FILES="fd --type f --hidden --exclude .git"
-
-export FZF_CTRL_T_COMMAND=$FZF_LIST_FILES
+export FZF_DEFAULT_COMMAND="fd --type d --hidden --exclude .git"
+export FZF_CTRL_T_COMMAND="fd --type f --hidden --exclude .git"
 export FZF_CTRL_T_OPTS="--preview 'bat -n -r :100 --color=always {}'"
-
-# The filetree is much flatter so we can do preview 30%
-export FZF_ALT_C_COMMAND=$FZF_LIST_DIRECTORIES
+export FZF_ALT_C_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_OPTS="
- --preview \"$FZF_EZA_PREVIEW {} | perl -CSD -pe 's/\\e\\[93m[^\\x00-\\x7f]\\S*\\s+\\K/\\e[39m/g'\"
+ --preview 'eza-snacks --preview {}'
  --preview-window 'right,30%'"
-
-# Arguments for searching in history
 export FZF_CTRL_R_OPTS="
  --prompt 'command >'
  --preview ''
  --color header:italic"
-
-# This Env var what is actually read by fzf
-export FZF_DEFAULT_COMMAND=$FZF_LIST_DIRECTORIES
-
-# Default arguments for FZF.
 export FZF_DEFAULT_OPTS="
  --style full
  --pointer '○'
  --marker '⏺'
  --height 100%
- --preview \"$FZF_EZA_PREVIEW {} | perl -CSD -pe 's/\\e\\[93m[^\\x00-\\x7f]\\S*\\s+\\K/\\e[39m/g'\"
+ --preview 'eza-snacks --preview {}'
  --preview-window 'right,50%'
  --layout reverse-list
  --info inline
@@ -201,7 +90,7 @@ export FZF_DEFAULT_OPTS="
 # --------------------------------------------------------------------------------
 # Functions
 # --------------------------------------------------------------------------------
-# Our fzf wrapper that allows cd and opening files in editor
+# FZF picker to cd into a directory or open a file in $EDITOR
 function ff() {
     local selection=$(fzf -i)
     [[ -z "$selection" ]] && return 0
@@ -213,34 +102,6 @@ function ff() {
     fi
 }
 
-# Copy a starter mise.toml template into the current project directory
-function misei() {
-    local templates_dir="$HOME/.config/mise/templates"
-    if [[ $# -eq 0 || "$1" == "-l" || "$1" == "--list" ]]; then
-        echo "Usage: mise-init <template>"
-        echo "Available templates:"
-        for template_file in "$templates_dir"/*.toml(N); do
-            echo "  $(basename "$template_file" .toml)"
-        done
-        return 0
-    fi
-
-    local template_path="$templates_dir/$1.toml"
-    if [[ ! -f "$template_path" ]]; then
-        echo "Error: template '$1' not found in $templates_dir" >&2
-        return 1
-    fi
-
-    if [[ -e "./mise.toml" ]]; then
-        echo "Error: ./mise.toml already exists in $(pwd)" >&2
-        return 1
-    fi
-
-    cp "$template_path" "./mise.toml"
-    echo "Created ./mise.toml from '$1' template."
-    echo "Review versions, then run: mise trust && mise install"
-}
-
 help() {
     print -P "%B%F{cyan}######################## Shell Help ########################%F%B"
     print -P "%B%F{blue}Files%f%b"
@@ -250,41 +111,20 @@ help() {
     print "  zmv             regex file moves (-n dryrun) (-i interactive)"
     print ""
     print -P "%B%F{red}Editors/Viewers%f%b"
-    print "  cat         bat"
-    print "  catp        bat --plain"
-    print "  <C-xC-e>    edit current command in \$EDITOR"
-    print "  <C-xu>      undo command-line edit"
+    print "  cat / catp      bat / bat --plain"
+    print "  <C-xC-e>        edit current command in \$EDITOR"
+    print "  <C-xu>          undo command-line edit"
     print ""
     print -P "%B%F{green}FZF%f%b"
-    print "  <ALT-c> directories"
-    print "  <C-t> files"
-    print "  <C-p> toggle preview"
-    print "  <C-y> copy"
+    print "  <ALT-c>         directories"
+    print "  <C-t>           files"
+    print "  <C-p> / <C-y>   toggle preview / copy"
     print ""
     print -P "%B%F{green}Other%f%b"
-    print "  misei           copy a project mise.toml template (--list to view)"
+    print "  misei           compose a project mise.toml (--list, chaining, --add)"
     print "  venv            activate python .venv"
     print ""
 }
-
-# --------------------------------------------------------------------------------
-# Miscellaneous Tool Paths
-# --------------------------------------------------------------------------------
-# Bun
-if [[ -d "$HOME/.bun" ]]; then
-    export BUN_INSTALL="$HOME/.bun"
-    export PATH="$BUN_INSTALL/bin:$PATH"
-    [[ -s "$HOME/.bun/_bun" ]] && source "$HOME/.bun/_bun"
-fi
-
-# Nimble binaries (e.g. nimlangserver)
-export PATH="$HOME/.nimble/bin:$PATH"
-
-# Android SDK (if installed)
-if [[ -d "$HOME/Library/Android/sdk" ]]; then
-    export ANDROID_HOME="$HOME/Library/Android/sdk"
-    export PATH="$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
-fi
 
 # --------------------------------------------------------------------------------
 # ZSH Setup
@@ -292,18 +132,10 @@ fi
 autoload -U edit-command-line
 zle -N edit-command-line
 bindkey '^x^e' edit-command-line
-
-# zsh undo is bound to <C-xu>
-
-# This allows regex file moves
 autoload zmv
 
-# Run functions on directory change.
-chpwd() {
-    ls
-}
+chpwd() { ls }
 
-# Allows local overrides for zshrc.
 if [[ -f "$HOME/.zshrc.local" ]]; then
     source "$HOME/.zshrc.local"
 fi

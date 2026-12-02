@@ -1,0 +1,5 @@
+# Cloudflare Pages & Workers CLI (wrangler)
+# Copy into a repo with: misei cloudflare
+
+[tools]
+wrangler = "latest"

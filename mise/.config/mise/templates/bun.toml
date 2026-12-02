@@ -1,0 +1,8 @@
+# Bun runtime with project-local ./node_modules/.bin on PATH
+# Copy into a repo with: misei bun
+
+[tools]
+bun = "latest"
+
+[env]
+_.path = ["./node_modules/.bin"]

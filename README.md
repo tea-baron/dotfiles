@@ -60,8 +60,11 @@ repo (paranoid mode requires `mise trust` once per new config). Starter template
 in `mise/.config/mise/templates/`:
 
 ```bash
-mise-init --list       # list available project templates
-mise-init python       # copy python.toml -> ./mise.toml
+misei                  # interactive fuzzy picker (Tab = multi-select, live preview)
+misei --list           # print colored template table
+misei mobile rust      # chain multiple templates into one ./mise.toml
+misei --add media      # merge template(s) into an existing ./mise.toml
+misei --remove media   # strip template(s) from an existing ./mise.toml
 ```
 
 Optional external LSPs outside `mise`:

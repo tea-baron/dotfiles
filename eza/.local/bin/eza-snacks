@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Snacks Explorer style wrapper around `eza`:
+# Keeps folder icons colored (ANSI slot 11 -> steel-blue) and resets folder names
+# right after the icon to neutral Default ink (`\e[39m`).
+
+PERL_FILTER='s/\e\[93m[^\x00-\x7f]\S*\s+\K/\e[39m/g'
+PREVIEW_IGNORES='.venv|__pycache__|*.pyc|*.cpython*|.vscode|.pytest_cache|.git'
+
+if ! command -v eza >/dev/null 2>&1; then
+    exec /bin/ls "$@"
+fi
+
+# FZF directory tree preview mode: `eza-snacks --preview <path>`
+if [[ "${1:-}" == "--preview" ]]; then
+    shift
+    eza --color=always --icons=always --all --tree --level=3 \
+        --ignore-glob "$PREVIEW_IGNORES" "$@" \
+        | perl -CSD -pe "$PERL_FILTER"
+    exit "${PIPESTATUS[0]}"
+fi
+
+# Translate lsd-style `--depth` to eza `--level` and detect explicit layout flags
+layout_args=(--grid)
+eza_args=()
+seen_ddash=0
+
+for arg in "$@"; do
+    if (( seen_ddash )); then
+        eza_args+=("$arg")
+        continue
+    fi
+    case "$arg" in
+        --)
+            seen_ddash=1
+            eza_args+=("$arg")
+            continue
+            ;;
+        --depth)
+            eza_args+=(--level)
+            continue
+            ;;
+        --depth=*)
+            eza_args+=("--level=${arg#--depth=}")
+            continue
+            ;;
+    esac
+    eza_args+=("$arg")
+    case "$arg" in
+        --long|--tree|--oneline|--grid|--across)
+            layout_args=()
+            ;;
+        --*) ;;
+        -*[lT1Gx]*)
+            layout_args=()
+            ;;
+    esac
+done
+
+# Non-TTY (pipes / scripts): plain uncolored eza output
+if [[ ! -t 1 ]]; then
+    exec eza --icons=never --color=never "${eza_args[@]}"
+fi
+
+cols="${COLUMNS:-}"
+if [[ -z "$cols" ]]; then
+    cols="$(stty size </dev/tty 2>/dev/null | awk '{print $2}')"
+    cols="${cols:-80}"
+fi
+
+eza \
+    --icons=always \
+    --color=always \
+    --time-style=relative \
+    --sort=modified \
+    --reverse \
+    --width="$cols" \
+    "${layout_args[@]}" \
+    "${eza_args[@]}" \
+    | perl -CSD -pe "$PERL_FILTER"
+exit "${PIPESTATUS[0]}"

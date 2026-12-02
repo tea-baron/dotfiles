@@ -94,21 +94,24 @@ install_maple_font() {
 }
 
 install_macos_wezterm() {
-    if [[ -d "/Applications/WezTerm.app" ]]; then
+    if [[ ! -d "/Applications/WezTerm.app" ]]; then
+        log "Downloading WezTerm nightly into /Applications"
+        local temp_dir
+        temp_dir="$(mktemp -d)"
+        trap 'rm -rf "$temp_dir"' RETURN
+
+        curl -fsSL \
+            "https://github.com/wezterm/wezterm/releases/download/nightly/WezTerm-macos-nightly.zip" \
+            -o "$temp_dir/WezTerm.zip"
+        unzip -qo "$temp_dir/WezTerm.zip" -d "$temp_dir"
+        mv "$temp_dir"/WezTerm-macos-*/WezTerm.app /Applications/WezTerm.app
+    else
         log "WezTerm already installed in /Applications"
-        return 0
     fi
 
-    log "Downloading WezTerm nightly into /Applications"
-    local temp_dir
-    temp_dir="$(mktemp -d)"
-    trap 'rm -rf "$temp_dir"' RETURN
-
-    curl -fsSL \
-        "https://github.com/wezterm/wezterm/releases/download/nightly/WezTerm-macos-nightly.zip" \
-        -o "$temp_dir/WezTerm.zip"
-    unzip -qo "$temp_dir/WezTerm.zip" -d "$temp_dir"
-    mv "$temp_dir"/WezTerm-macos-*/WezTerm.app /Applications/WezTerm.app
+    # Expose `wezterm` CLI on PATH (needed by smart-splits.nvim without Homebrew cask)
+    mkdir -p "$HOME/.local/bin"
+    ln -sfn "/Applications/WezTerm.app/Contents/MacOS/wezterm" "$HOME/.local/bin/wezterm"
 }
 
 install_linux_wezterm() {

@@ -13,6 +13,13 @@ python.uv_venv_auto = "source"
 lockfile = true
 paranoid = ["config", "env_files", "plugins", "provenance"]
 
+[env]
+BAT_THEME = "ansi"
+EZA_CONFIG_DIR = "{{env.HOME}}/.config/eza"
+EZA_ICON_SPACING = "2"
+WEZTERM_CONFIG_FILE = "{{env.HOME}}/.config/wezterm/wezterm.lua"
+_.path = ["{{env.HOME}}/.nimble/bin"]
+
 [tools]
 # Core CLI & editor utilities
 neovim = "latest"
@@ -30,6 +37,12 @@ imagemagick = "latest"
 bottom = "latest"
 jq = "latest"
 sqlite = "latest"
+
+# Coding agents
+agy = "latest"
+claude-code = "latest"
+codex = "latest"
+"github:can1357/oh-my-pi" = "latest"
 
 # Default runtimes (override per-project with local `mise.toml`)
 python = "3.15"

@@ -86,9 +86,18 @@ sessions.apply_to_config(config)
 -- Assign keybindings
 keybindings.apply(config)
 
--- PLUGIN: smart-splits use defaults
+-- PLUGIN: smart-splits (`Ctrl+hjkl` move, `Opt+Shift+hjkl` resize everywhere)
 -- https://github.com/mrjones2014/smart-splits.nvim?tab=readme-ov-file#wezterm
-smart_splits.apply_to_config(config)
+smart_splits.apply_to_config(config, {
+    direction_keys = {
+        move = { "h", "j", "k", "l" },
+        resize = { "H", "J", "K", "L" },
+    },
+    modifiers = {
+        move = "CTRL",
+        resize = "META|SHIFT",
+    },
+})
 
 
 return config

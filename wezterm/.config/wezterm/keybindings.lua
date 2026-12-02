@@ -61,13 +61,20 @@ function exports.apply(config)
             mods = "OPT",
             action = wezterm.action.SendString('\x1bf')
         },
-        -- Open the wezterm configuration in an editor
+        -- Open the wezterm configuration in Neovim
         {
             key = ",",
             mods = "SUPER",
             action = wezterm.action.SpawnCommandInNewTab {
-                cwd = wezterm.home_dir,
-                args = { "vim", wezterm.config_file }
+                cwd = wezterm.config_dir,
+                set_environment_variables = {
+                    PATH = wezterm.home_dir
+                        .. "/.local/share/mise/shims:"
+                        .. wezterm.home_dir
+                        .. "/.local/bin:"
+                        .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"),
+                },
+                args = { "nvim", wezterm.config_file }
             }
         },
         {

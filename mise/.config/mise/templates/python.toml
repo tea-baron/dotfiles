@@ -1,11 +1,10 @@
-# Project template: Python (auto-managed .venv via uv)
-# Copy into a repo with: mise-init python
+# Python + uv + ruff with auto-managed .venv
+# Copy into a repo with: misei python
 
 [tools]
-python = "3.13"
+python = "3.14"
 uv = "latest"
 ruff = "latest"
-# pdm = "latest"
 
 [env]
 # Auto-create and activate .venv when entering this directory

@@ -1,5 +1,5 @@
-# Project template: Nim
-# Copy into a repo with: mise-init nim
+# Nim toolchain with ~/.nimble/bin on PATH
+# Copy into a repo with: misei nim
 
 [tools]
 nim = "2.4"

@@ -1,0 +1,7 @@
+# APK reverse-engineering (Zulu Java 21 + jadx)
+# Copy into a repo with: misei decompile
+# Note: apktool is not in mise's registry; download apktool.jar from GitHub Releases if needed.
+
+[tools]
+java = "zulu-21"
+jadx = "latest"
