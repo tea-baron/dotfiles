@@ -55,9 +55,9 @@ mise upgrade           # upgrade tools interactively
 mise lock --global     # refresh mise.lock & locks/ checksums after changes
 ```
 
-Per-project tool versions and virtualenvs belong in a local `mise.toml` inside each
-repo (paranoid mode requires `mise trust` once per new config). Starter templates live
-in `mise/.config/mise/templates/`:
+Per-project tool versions, env vars, and tasks belong in a local `mise.toml` inside each
+repo (configs under `~` are auto-trusted; `paranoid` still enforces plugin & supply-chain
+provenance checks on installs). Starter templates live in `mise/.config/mise/templates/`:
 
 ```bash
 misei                  # interactive fuzzy picker (Tab = multi-select, live preview)

@@ -1,4 +1,4 @@
-# Minimal project mise.toml starter (trust anchor + [env] / [tasks] scaffold)
+# Minimal project mise.toml starter ([tools] / [env] / [tasks] scaffold)
 # Copy into a repo with: misei basic
 
 [tools]

@@ -11,7 +11,8 @@
 pipx.uvx = true
 python.uv_venv_auto = "source"
 lockfile = true
-paranoid = ["config", "env_files", "plugins", "provenance"]
+paranoid = ["plugins", "provenance"]
+trusted_config_paths = ["~"]
 
 [env]
 BAT_THEME = "ansi"

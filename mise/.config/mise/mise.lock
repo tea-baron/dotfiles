@@ -4750,6 +4750,7 @@ url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/as
 
 [tools.microsandbox."platforms.macos-arm64"]
 checksum = "sha256:2fb3b4ef8f7b5564f9558f2e93a647f3aee23ed20eb63558717bd0509ee8f569"
+checksum_source = "mise-versions"
 url = "https://github.com/superradcompany/microsandbox/releases/download/v0.8.4/microsandbox-darwin-aarch64.tar.gz"
 url_api = "https://api.github.com/repos/superradcompany/microsandbox/releases/assets/812979261"
 
