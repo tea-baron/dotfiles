@@ -1,12 +1,9 @@
-# Python + uv + ruff with auto-managed .venv
+# Python + uv + ruff (Python version owned by uv via .python-version / pyproject.toml)
 # Copy into a repo with: misei python
 
 [tools]
-python = "3.14"
 uv = "latest"
 ruff = "latest"
 
 [env]
-# Auto-create and activate .venv when entering this directory
-_.python.venv = { path = ".venv", create = true }
 # _.file = ".env"

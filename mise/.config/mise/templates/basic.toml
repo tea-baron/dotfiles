@@ -1,0 +1,12 @@
+# Minimal project mise.toml starter (trust anchor + [env] / [tasks] scaffold)
+# Copy into a repo with: misei basic
+
+[tools]
+# Add project-specific tool pins here (global mise tools are already inherited)
+
+[env]
+# _.file = ".env"
+
+# [tasks.dev]
+# description = "Start local development"
+# run = ""

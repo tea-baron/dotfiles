@@ -8,6 +8,7 @@ Usage:
   misei -a | --add [t1 ...]        Merge template(s) into existing ./mise.toml
   misei -r | --remove [t1 ...]     Remove template(s) from existing ./mise.toml
   misei -f | --force <t1> [...]    Overwrite an existing ./mise.toml
+  misei touch                      Create & trust ./mise.local.toml and add to .gitignore
 """
 
 from __future__ import annotations
@@ -125,6 +126,7 @@ def list_templates() -> int:
         f"  {S.amber('misei')} {S.accent('<t1> [t2 ...]')}         {S.dim('create ./mise.toml (chain templates)')}\n"
         f"  {S.amber('misei --add')} {S.accent('[t1 ...]')}        {S.dim('merge template(s) into ./mise.toml')}\n"
         f"  {S.amber('misei --remove')} {S.accent('[t1 ...]')}     {S.dim('remove template(s) from ./mise.toml')}\n"
+        f"  {S.amber('misei touch')}                 {S.dim('create & trust ./mise.local.toml + add to .gitignore')}\n"
     )
     if not templates:
         print(S.dim(f"No templates found in {TEMPLATES_DIR}"))
@@ -228,7 +230,7 @@ def pick_templates_fzf(mode: str, preselected: list[str] | None = None) -> list[
         "--color=16 "
         "--color bg:-1,fg:-1,hl:3,bg+:0,fg+:-1,hl+:3,pointer:1,marker:2,info:4,border:8,label:8,gutter:-1"
     )
-    proc = subprocess.run(cmd, input="\n".join(rows), text=True, stdout=subprocess.PIPE, env=env)
+    proc = subprocess.run(cmd, check=False, input="\n".join(rows), text=True, stdout=subprocess.PIPE, env=env)
     if proc.returncode != 0:
         return None
     out_lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
@@ -419,9 +421,62 @@ def apply_sync(initially_active: list[str], selected: list[str]) -> int:
     return 0
 
 
+def touch_local_config() -> int:
+    local_file = Path.cwd() / "mise.local.toml"
+    existed = local_file.exists()
+    if not existed:
+        local_file.touch()
+        print(f"{S.green('✓')} Created {S.bold('./mise.local.toml')}")
+    else:
+        print(f"{S.dim('•')} {S.bold('./mise.local.toml')} already exists")
+
+    # Trust ./mise.local.toml via mise
+    mise_bin = shutil.which("mise") or str(Path.home() / ".local/bin/mise")
+    if Path(mise_bin).exists():
+        res = subprocess.run([mise_bin, "trust", str(local_file)], check=False, capture_output=True, text=True)
+        if res.returncode == 0:
+            print(f"{S.green('✓')} Trusted {S.bold('./mise.local.toml')}")
+        else:
+            err = res.stderr.strip() or res.stdout.strip()
+            print(S_ERR.red(f"✗ Failed to trust ./mise.local.toml: {err}"), file=sys.stderr)
+            return 1
+    else:
+        print(S_ERR.amber("⚠ `mise` not found on PATH; run `mise trust mise.local.toml` manually"), file=sys.stderr)
+
+    # Ensure mise.local.toml is ignored by git (skip if already ignored by any .gitignore)
+    already_ignored = False
+    if shutil.which("git"):
+        chk = subprocess.run(
+            ["git", "check-ignore", "-q", "mise.local.toml"],
+            check=False,
+            capture_output=True,
+        )
+        already_ignored = chk.returncode == 0
+
+    gitignore = Path.cwd() / ".gitignore"
+    if already_ignored:
+        print(f"{S.dim('•')} {S.bold('mise.local.toml')} already ignored by git")
+    else:
+        existing_text = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
+        existing_lines = {line.strip() for line in existing_text.splitlines()}
+        if "mise.local.toml" in existing_lines or "/mise.local.toml" in existing_lines:
+            print(f"{S.dim('•')} {S.bold('mise.local.toml')} already in {S.bold('./.gitignore')}")
+        else:
+            prefix = "" if (not existing_text or existing_text.endswith("\n")) else "\n"
+            gitignore.write_text(f"{existing_text}{prefix}mise.local.toml\n", encoding="utf-8")
+            print(f"{S.green('✓')} Added {S.bold('mise.local.toml')} to {S.bold('./.gitignore')}")
+
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if argv and argv[0] in ("-l", "--list", "-h", "--help"):
         return list_templates()
+    if argv and argv[0] == "touch":
+        if len(argv) > 1:
+            print(S_ERR.red("✗ `misei touch` takes no arguments"), file=sys.stderr)
+            return 1
+        return touch_local_config()
 
     mode = "create"
     force = False
