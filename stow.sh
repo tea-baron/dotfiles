@@ -24,7 +24,7 @@ PACKAGES=()
 # Shared top-level directories under $HOME that should always stay real dirs.
 is_shared_dir() {
     case "$1" in
-        .config|.local|.local/bin|.local/share|.cache) return 0 ;;
+        .config|.local|.local/bin|.local/share|.cache|.gemini|.codex|.claude|.omp|.omp/agent) return 0 ;;
         *) return 1 ;;
     esac
 }

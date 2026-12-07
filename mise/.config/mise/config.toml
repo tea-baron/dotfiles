@@ -69,6 +69,7 @@ lua-language-server = "latest"
 "npm:vim-language-server" = "latest"
 "npm:yaml-language-server" = "latest"
 "npm:bash-language-server" = "latest"
+opencode = "latest"
 
 # System / external toolchains:
 # - clangd (/usr/bin/clangd) & sourcekit-lsp (/usr/bin/sourcekit-lsp): Xcode CLT

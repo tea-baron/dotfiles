@@ -2,7 +2,7 @@
 set -euo pipefail
 
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
-PACKAGES=(zsh mise nvim wezterm starship eza)
+PACKAGES=(zsh mise nvim wezterm starship eza agents)
 OS="$(uname -s)"
 
 log() {

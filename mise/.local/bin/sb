@@ -40,11 +40,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 from typing import Any
 
 CONFIG_FILENAME = ".sandbox.toml"
+CLAUDE_KEYCHAIN_SERVICE = "Claude Code-credentials"
 BASE_SNAPSHOT_NAME = "sb-base"
 BASE_OCI_IMAGE = "debian:trixie-slim"
 
@@ -86,6 +88,11 @@ AGENT_PROFILES: dict[str, dict[str, list[str]]] = {
         "read": [],
         "env": ["ANTHROPIC_*", "OPENAI_*", "GEMINI_*", "GOOGLE_*", "OPENROUTER_*", "OMP_*"],
     },
+    "opencode": {
+        "write": ["~/.local/share/opencode", "~/.config/opencode", "~/.local/state/opencode"],
+        "read": [],
+        "env": ["OPENCODE_*", "ANTHROPIC_*", "OPENAI_*", "GEMINI_*", "GOOGLE_*", "OPENROUTER_*", "REFUSELESS_*"],
+    },
 }
 
 # Minimal read-only host files so sandboxed shells/tools feel identical to normal zsh.
@@ -108,6 +115,7 @@ BASE_READ_PATHS: list[str] = [
     "~/.config/eza",
     "~/.config/mise",
     "~/.config/nvim",
+    "~/.config/agents",
     "~/.local/bin",
     "~/.local/share/mise",
     "~/.local/share/uv",
@@ -794,6 +802,66 @@ def cmd_clean(args: list[str], project_root: Path) -> None:
 # =============================================================================
 
 
+def read_claude_keychain_oauth_token(*, claude_config_dir: str | None) -> str | None:
+    """Read Claude Code's OAuth access token from the host macOS Keychain."""
+    service = CLAUDE_KEYCHAIN_SERVICE
+    if claude_config_dir:
+        digest = hashlib.sha256(claude_config_dir.encode("utf-8")).hexdigest()[:8]
+        service = f"{CLAUDE_KEYCHAIN_SERVICE}-{digest}"
+
+    security_bin = "/usr/bin/security"
+    if not Path(security_bin).exists():
+        return None
+
+    result = subprocess.run(
+        [security_bin, "find-generic-password", "-s", service, "-w"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0 or not result.stdout.strip():
+        print(
+            f"{S_ERR.amber('sb:')} no Claude credentials in macOS Keychain — run `claude` outside `sb` to /login first",
+            file=sys.stderr,
+        )
+        return None
+
+    raw = result.stdout.strip()
+    if not raw.startswith("{"):
+        try:
+            raw = bytes.fromhex(raw).decode("utf-8")
+        except ValueError:
+            return None
+
+    try:
+        payload: Any = json.loads(raw)  # Runtime-checked below against Keychain JSON shape.
+    except json.JSONDecodeError:
+        return None
+
+    if not isinstance(payload, dict):
+        return None
+    oauth: Any = payload.get("claudeAiOauth")  # Runtime-checked below.
+    if not isinstance(oauth, dict):
+        return None
+
+    access_token: Any = oauth.get("accessToken")  # Runtime-checked below.
+    if not isinstance(access_token, str) or not access_token:
+        return None
+
+    expires_at: Any = oauth.get("expiresAt")  # Runtime-checked below.
+    if isinstance(expires_at, (int, float)) and not isinstance(expires_at, bool):
+        expires_at_ms = int(expires_at * 1000) if expires_at < 10**11 else int(expires_at)
+        now_ms = int(time.time() * 1000)
+        if expires_at_ms <= now_ms:
+            print(
+                f"{S_ERR.amber('sb:')} Claude OAuth token in Keychain expired — run `claude` outside `sb` to /login first",
+                file=sys.stderr,
+            )
+            return None
+
+    return access_token
+
+
 def prepare_ephemeral_runtime_dirs() -> tuple[Path, Path, Path, Path, Path]:
     """Create writable `/tmp` runtime dirs for mise, starship, and XDG state/cache (nvim).
 
@@ -955,6 +1023,21 @@ def run_local_sandbox(
     env["HISTFILE"] = histfile
     env["SB_HISTFILE"] = histfile
     env.pop("SB_VM", None)
+
+    if profile_name == "claude":
+        env.setdefault("CLAUDE_CODE_SUBPROCESS_ENV_SCRUB", "1")
+        needs_claude_oauth = (
+            sys.platform == "darwin"
+            and not env.get("CLAUDE_CODE_OAUTH_TOKEN")
+            and not env.get("ANTHROPIC_API_KEY")
+        )
+        if needs_claude_oauth:
+            oauth_token = read_claude_keychain_oauth_token(
+                claude_config_dir=env.get("CLAUDE_CONFIG_DIR"),
+            )
+            if oauth_token:
+                env["CLAUDE_CODE_OAUTH_TOKEN"] = oauth_token
+
     os.execve(mise_bin, argv, env)
 
 

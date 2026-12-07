@@ -13,6 +13,7 @@ Each top-level folder mirrors its target location under `$HOME`:
 - `wezterm` — WezTerm terminal config
 - `starship` — Starship prompt config
 - `eza` — `eza` ANSI theme (Snacks Explorer style)
+- `agents` — shared global agent instructions and style guides (Gemini/Antigravity, Codex, Claude, omp)
 
 ## Requirements
 

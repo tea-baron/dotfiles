@@ -2,7 +2,7 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
 # Custom prompt format (pure ANSI 0-15 so prompt adapts live to `dusk-distilled` & `dusk-dawn`)
-format = """${env_var.SB_LOCAL}${env_var.SB_VM}[ 󰉋 ](fg:bright-white bg:black)$directory$mise$python$nodejs$bun$rust$golang$java$nim$aws$line_break $character"""
+format = """${env_var.SB_LOCAL}${env_var.SB_VM}[ 󰉋 ](fg:bright-white bg:black)$directory$python$nodejs$bun$rust$golang$java$nim$aws$line_break $character"""
 right_format = """$status $cmd_duration $git_branch$git_status"""
 
 # Inserts a blank line between shell prompts
@@ -29,12 +29,6 @@ vimcmd_symbol = "[❮](bright-white)"
 # Disable the package module, hiding it from the prompt completely
 [package]
 disabled = true
-
-[mise]
-disabled = false
-healthy_symbol = ""
-unhealthy_symbol = "mise!"
-format = '([ 󰨓 ](bright-black)[$health](red italic))'
 
 [python]
 format = '[ 󰨓 ](bright-black)[python ${version}](yellow italic)[ (\($virtualenv\) )](yellow italic)'
